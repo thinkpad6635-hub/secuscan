@@ -3,14 +3,420 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SecuScan</title>
+  <meta name="description" content="SecuScan is a non-destructive web application vulnerability scanner for student projects.">
+  <title>SecuScan - web application vulnerability scanner</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <main style="max-width: 720px; margin: 4rem auto; font-family: system-ui, sans-serif;">
-    <h1>SecuScan</h1>
-    <p>A web application vulnerability scanner. The full interface is being built.</p>
-    <p><a href="/api/health">API health</a></p>
-  </main>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- ===================== Landing ===================== -->
+  <section id="view-landing" class="view" hidden>
+    <header class="landing-bar">
+      <a class="brand" href="#/" aria-label="SecuScan home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        </span>
+        <span>SecuScan</span>
+      </a>
+      <nav class="landing-nav" aria-label="Main">
+        <a href="#checks">Checks</a>
+        <a href="#how">How it works</a>
+      </nav>
+      <div class="landing-actions">
+        <button class="btn btn-ghost" type="button" data-auth="login">Log in</button>
+        <button class="btn btn-primary" type="button" data-auth="register">Get started</button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Web application security, explained simply</p>
+          <h1>Find the holes before someone else does.</h1>
+          <p class="lede">
+            SecuScan runs four non-destructive checks against a site you are authorized to test,
+            then explains every finding in plain English with a fix you can copy.
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" type="button" data-auth="register">Start scanning</button>
+            <button class="btn btn-ghost btn-lg" type="button" data-auth="login">I have an account</button>
+          </div>
+          <p class="hero-note">Authorized targets only. Local practice apps and your own projects.</p>
+        </div>
+
+        <div class="terminal-card" aria-hidden="true">
+          <div class="terminal-head">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="terminal-title mono">secuscan &mdash; live scan</span>
+          </div>
+          <div class="terminal-body mono" id="hero-terminal-lines"></div>
+          <div class="scan-beam"></div>
+        </div>
+      </section>
+
+      <section class="section" id="checks">
+        <div class="section-head">
+          <h2>Four checks, one report</h2>
+          <p>Each check is safe to run: no exploit chains, no data dumping, no flooding.</p>
+        </div>
+        <div class="check-grid">
+          <article class="check-card">
+            <h3>SQL injection</h3>
+            <p>Looks for database error messages and boolean response differences from harmless quote probes.</p>
+          </article>
+          <article class="check-card">
+            <h3>Reflected XSS</h3>
+            <p>Injects an inert marker and checks whether the page reflects it without escaping.</p>
+          </article>
+          <article class="check-card">
+            <h3>Headers &amp; cookies</h3>
+            <p>Reviews CSP, frame protection, HSTS, content-type and cookie flags per site.</p>
+          </article>
+          <article class="check-card">
+            <h3>Outdated libraries</h3>
+            <p>Detects old JavaScript libraries against a small offline list you can verify on NVD.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="how">
+        <div class="section-head">
+          <h2>How it works</h2>
+          <p>A scan is four small steps, and every result links back to a fix.</p>
+        </div>
+        <ol class="steps">
+          <li><span class="step-number">01</span><h3>Add a target</h3><p>Paste the URL and confirm you are authorized to test it.</p></li>
+          <li><span class="step-number">02</span><h3>Scan safely</h3><p>The crawler fetches same-origin pages within a strict request budget.</p></li>
+          <li><span class="step-number">03</span><h3>Read the findings</h3><p>Each issue has a severity, a plain-English explanation and a fix.</p></li>
+          <li><span class="step-number">04</span><h3>Export the report</h3><p>Download a PDF you can attach to your project submission.</p></li>
+        </ol>
+      </section>
+
+      <section class="cta-band">
+        <h2>Ready to check your project?</h2>
+        <p>Create an account, add a local target, and get a report in minutes.</p>
+        <button class="btn btn-primary btn-lg" type="button" data-auth="register">Create an account</button>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <p><strong>SecuScan</strong> &middot; Raj Gondaliya, Prathamesh Patil and Abhishek Kava</p>
+      <p>LJ University &middot; IMCA Semester 5</p>
+    </footer>
+  </section>
+
+  <!-- ===================== Auth ===================== -->
+  <section id="view-auth" class="view auth-view" hidden>
+    <div class="auth-card">
+      <a class="brand" href="#/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        </span>
+        <span>SecuScan</span>
+      </a>
+
+      <div class="tabs" role="tablist" aria-label="Authentication">
+        <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="login">Log in</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="register">Sign up</button>
+      </div>
+
+      <div id="auth-banner" class="banner banner-error" role="alert" hidden></div>
+
+      <form id="form-login" class="stack" novalidate>
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input id="login-email" name="email" type="email" autocomplete="email" aria-describedby="login-email-error" required>
+          <p class="field-error" id="login-email-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error" required>
+          <p class="field-error" id="login-password-error" hidden></p>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="login-submit">Log in</button>
+      </form>
+
+      <form id="form-register" class="stack" novalidate hidden>
+        <div class="field">
+          <label for="register-username">Username</label>
+          <input id="register-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="50" aria-describedby="register-username-error" required>
+          <p class="hint">3&ndash;50 characters: letters, numbers, dot, dash or underscore.</p>
+          <p class="field-error" id="register-username-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="register-email">Email</label>
+          <input id="register-email" name="email" type="email" autocomplete="email" aria-describedby="register-email-error" required>
+          <p class="field-error" id="register-email-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="register-password">Password</label>
+          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="register-password-hint register-password-error" required>
+          <p class="hint" id="register-password-hint">At least 8 characters, with one letter and one digit.</p>
+          <p class="field-error" id="register-password-error" hidden></p>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="register-submit">Create account</button>
+      </form>
+
+      <p class="auth-back"><a href="#/">Back to home</a></p>
+    </div>
+  </section>
+
+  <!-- ===================== App shell ===================== -->
+  <div id="view-app" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#/app/new">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        </span>
+        <span>SecuScan</span>
+      </a>
+
+      <nav class="side-nav" aria-label="Application">
+        <a href="#/app/new" data-nav="new">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New scan</span>
+        </a>
+        <a href="#/app/history" data-nav="history">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span>Scan history</span>
+        </a>
+        <a href="#/app/settings" data-nav="settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-4l-.4 2.1a7 7 0 0 0-1.7 1l-2.3-1-2 3.4L6 10a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.4 2.1h4l.4-2.1a7 7 0 0 0 1.7-1l2.3 1 2-3.4L19 13a7 7 0 0 0 .1-1z"/></svg>
+          <span>Account settings</span>
+        </a>
+        <a href="#/app/admin" data-nav="admin" id="nav-admin" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M12 8v8"/></svg>
+          <span>Admin panel</span>
+        </a>
+      </nav>
+
+      <div class="user-chip">
+        <div class="user-meta">
+          <span class="user-name" id="user-name">&mdash;</span>
+          <span class="user-role" id="user-role"></span>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" id="logout-button">Log out</button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-topbar">
+        <h1 id="view-title">New scan</h1>
+        <a class="btn btn-ghost btn-sm" href="#/app/new">New scan</a>
+      </header>
+
+      <main class="content" id="app-content">
+        <!-- New scan -->
+        <section class="panel" id="panel-new" hidden>
+          <div class="panel-head">
+            <h2>Scan a target</h2>
+            <p class="muted">Enter a URL you own or have written permission to test.</p>
+          </div>
+
+          <form id="scan-form" class="stack" novalidate>
+            <div class="field">
+              <label for="scan-url">Target URL</label>
+              <input id="scan-url" name="target_url" type="url" class="mono" placeholder="http://127.0.0.1:8080/" autocomplete="off" required>
+            </div>
+
+            <div class="chips" aria-label="Practice targets">
+              <button class="chip" type="button" data-fill="http://127.0.0.1:8080/">DVWA &middot; :8080</button>
+              <button class="chip" type="button" data-fill="http://127.0.0.1:3000/">Juice Shop &middot; :3000</button>
+              <button class="chip" type="button" data-fill="http://127.0.0.1:5000/">This app &middot; :5000</button>
+            </div>
+
+            <div class="notice">
+              <strong>Stay legal.</strong> Scan only systems you own or have written permission to test.
+              The scanner is non-destructive and capped at 150 requests per scan.
+            </div>
+
+            <label class="checkbox">
+              <input type="checkbox" id="scan-authorized">
+              <span>I am authorized to test this target</span>
+            </label>
+
+            <p class="field-error" id="scan-error" role="alert" hidden></p>
+            <button class="btn btn-primary" type="submit" id="scan-submit" disabled>Start scan</button>
+          </form>
+
+          <div id="live-scan" class="live" hidden aria-live="polite">
+            <div class="live-head">
+              <span class="live-label">Scanning</span>
+              <span class="url-chip mono" id="live-url"><span class="scan-beam"></span><span id="live-url-text">&mdash;</span></span>
+            </div>
+            <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="live-progress">
+              <div class="progress-bar" id="live-progress-bar"></div>
+              <span class="scan-beam"></span>
+            </div>
+            <p class="live-percent mono"><span id="live-percent">0</span>% &middot; <span id="live-module">starting</span></p>
+
+            <ul class="module-chips" id="live-modules"></ul>
+
+            <pre class="log mono" id="live-log" aria-live="polite"></pre>
+
+            <div id="live-failed" class="banner banner-error" hidden>
+              <span id="live-failed-message">The scan failed.</span>
+              <button class="btn btn-ghost btn-sm" type="button" id="live-retry">Try again</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- History -->
+        <section class="panel" id="panel-history" hidden>
+          <div class="panel-head">
+            <h2>Scan history</h2>
+            <p class="muted">Your scans, newest first.</p>
+          </div>
+          <div id="history-empty" class="empty" hidden>
+            <p>No scans yet. Start your first scan to see it here.</p>
+            <a class="btn btn-primary" href="#/app/new">Start a scan</a>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="history-table">
+              <thead>
+                <tr><th scope="col">Target</th><th scope="col">Date</th><th scope="col">Findings</th><th scope="col">Highest</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+              </thead>
+              <tbody id="history-body"></tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="history-pagination" aria-label="History pages" hidden>
+            <button class="btn btn-ghost btn-sm" type="button" id="history-prev">Previous</button>
+            <span class="mono" id="history-page-label"></span>
+            <button class="btn btn-ghost btn-sm" type="button" id="history-next">Next</button>
+          </nav>
+        </section>
+
+        <!-- Results -->
+        <section class="panel" id="panel-results" hidden>
+          <div class="panel-head results-head">
+            <div>
+              <h2>Scan results</h2>
+              <p class="muted mono" id="results-target">&mdash;</p>
+              <p class="muted" id="results-meta"></p>
+            </div>
+            <div class="results-actions">
+              <a class="btn btn-ghost" href="#/app/new">New scan</a>
+              <button class="btn btn-primary" type="button" id="download-pdf">Download PDF report</button>
+            </div>
+          </div>
+
+          <div class="summary-cards" id="results-summary"></div>
+
+          <div id="results-empty" class="empty" hidden>
+            <p>No issues found by the four checks. That is good news, but it is not a guarantee.</p>
+          </div>
+
+          <div class="findings" id="results-findings"></div>
+        </section>
+
+        <!-- Settings -->
+        <section class="panel" id="panel-settings" hidden>
+          <div class="panel-head">
+            <h2>Account settings</h2>
+            <p class="muted">Update your profile or change your password.</p>
+          </div>
+
+          <form id="profile-form" class="stack form-narrow" novalidate>
+            <h3>Profile</h3>
+            <div class="field">
+              <label for="settings-username">Username</label>
+              <input id="settings-username" name="username" type="text" minlength="3" maxlength="50" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label for="settings-email">Email</label>
+              <input id="settings-email" name="email" type="email" autocomplete="email" required>
+            </div>
+            <button class="btn btn-primary" type="submit" id="profile-submit">Save profile</button>
+          </form>
+
+          <form id="password-form" class="stack form-narrow" novalidate>
+            <h3>Password</h3>
+            <div class="field">
+              <label for="settings-current-password">Current password</label>
+              <input id="settings-current-password" name="current_password" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label for="settings-new-password">New password</label>
+              <input id="settings-new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+              <p class="hint">At least 8 characters, with one letter and one digit.</p>
+            </div>
+            <button class="btn btn-primary" type="submit" id="password-submit">Change password</button>
+          </form>
+        </section>
+
+        <!-- Admin -->
+        <section class="panel" id="panel-admin" hidden>
+          <div class="panel-head">
+            <h2>Admin panel</h2>
+            <p class="muted">Platform activity and account management.</p>
+          </div>
+
+          <div class="summary-cards" id="admin-stats"></div>
+
+          <div class="tabs tabs-inline" role="tablist" aria-label="Admin tables">
+            <button class="tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="scans">All scans</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="users">All users</button>
+          </div>
+
+          <div id="admin-scans">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th scope="col">Target</th><th scope="col">User</th><th scope="col">Status</th><th scope="col">Findings</th><th scope="col">Started</th></tr>
+                </thead>
+                <tbody id="admin-scans-body"></tbody>
+              </table>
+            </div>
+            <nav class="pagination" aria-label="Scan pages">
+              <button class="btn btn-ghost btn-sm" type="button" id="admin-scans-prev">Previous</button>
+              <span class="mono" id="admin-scans-page"></span>
+              <button class="btn btn-ghost btn-sm" type="button" id="admin-scans-next">Next</button>
+            </nav>
+          </div>
+
+          <div id="admin-users" hidden>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Scans</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+                </thead>
+                <tbody id="admin-users-body"></tbody>
+              </table>
+            </div>
+            <nav class="pagination" aria-label="User pages">
+              <button class="btn btn-ghost btn-sm" type="button" id="admin-users-prev">Previous</button>
+              <span class="mono" id="admin-users-page"></span>
+              <button class="btn btn-ghost btn-sm" type="button" id="admin-users-next">Next</button>
+            </nav>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-message">This action cannot be undone.</p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" value="cancel" type="submit">Cancel</button>
+        <button class="btn btn-danger" value="confirm" type="submit" id="confirm-ok">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/landing.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/scan.js"></script>
+  <script src="/js/results.js"></script>
+  <script src="/js/history.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/main.js"></script>
 </body>
 </html>
