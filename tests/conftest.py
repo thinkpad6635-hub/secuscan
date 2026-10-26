@@ -34,3 +34,27 @@ def client(app):
 @pytest.fixture()
 def json_headers():
     return {"X-Requested-With": "SecuScan"}
+
+
+@pytest.fixture()
+def vulnerable_server():
+    """Run the intentionally vulnerable practice app on a free local port."""
+    from tests.vulnerable_app import create_app, run_in_thread
+
+    server, url = run_in_thread(create_app(vulnerable=True))
+    try:
+        yield url
+    finally:
+        server.shutdown()
+
+
+@pytest.fixture()
+def safe_server():
+    """Run the hardened practice app, used to check for false positives."""
+    from tests.vulnerable_app import create_app, run_in_thread
+
+    server, url = run_in_thread(create_app(vulnerable=False))
+    try:
+        yield url
+    finally:
+        server.shutdown()
