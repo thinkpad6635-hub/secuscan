@@ -1,0 +1,16 @@
+# Practice targets for SecuScan. These are intentionally vulnerable apps.
+# Start them only when you want to practise: docker compose up -d
+services:
+  dvwa:
+    image: vulnerables/web-dvwa
+    container_name: secuscan-dvwa
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  juice-shop:
+    image: bkimminich/juice-shop
+    container_name: secuscan-juice-shop
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
