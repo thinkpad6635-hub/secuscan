@@ -4,6 +4,7 @@
 database, registers the API blueprints and serves the static frontend.
 """
 
+import os
 from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory
@@ -20,7 +21,12 @@ def create_app(config_name: str | None = None) -> Flask:
         __name__,
         static_folder=None,  # frontend files are served explicitly below
     )
-    app.config.from_object(get_config(config_name))
+    config_class = get_config(config_name)
+    app.config.from_object(config_class)
+    if app.config.get("REQUIRE_SECRET_KEY") and not os.environ.get("SECRET_KEY"):
+        raise RuntimeError(
+            "SECRET_KEY must be set in the environment when running in production."
+        )
 
     # Make sure the instance folder exists for the default SQLite database.
     instance_path = BASE_DIR / "instance"
@@ -101,12 +107,13 @@ def _register_frontend(app: Flask) -> None:
     def frontend_files(filename: str):
         # Never allow path traversal outside the frontend folder.
         target = (frontend_dir / filename).resolve()
-        if not str(target).startswith(str(frontend_dir.resolve())):
+        root = frontend_dir.resolve()
+        if not target.is_relative_to(root):
             return jsonify({"error": "Not found"}), 404
         if target.is_file():
             return send_from_directory(frontend_dir, filename)
         # Unknown non-API paths fall back to the single-page app.
-        if not filename.startswith("api/"):
+        if filename != "api" and not filename.startswith("api/"):
             fallback = frontend_dir / "index.html"
             if fallback.is_file():
                 return send_from_directory(frontend_dir, "index.html")

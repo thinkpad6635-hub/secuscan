@@ -68,7 +68,7 @@ def _execute(scan_id: int) -> None:
                     scan_id=scan_id,
                     vuln_type=raw.vuln_type,
                     severity=raw.severity,
-                    location=raw.location,
+                    location=raw.location[:255],
                     description=raw.description,
                 )
             )

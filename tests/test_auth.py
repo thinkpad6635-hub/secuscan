@@ -35,6 +35,12 @@ def test_password_without_digit_rejected(client, json_headers):
     assert response.status_code == 400
 
 
+def test_overlong_password_rejected(client, json_headers):
+    response = register(client, json_headers, password="A1" + "x" * 127)
+    assert response.status_code == 400
+    assert "128" in response.get_json()["error"]
+
+
 def test_duplicate_email_returns_409(client, json_headers):
     register(client, json_headers)
     response = register(client, json_headers, username="alice2")

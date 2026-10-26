@@ -15,6 +15,7 @@ from urllib.parse import urlsplit, urlunsplit
 from flask import current_app
 
 ALLOWED_SCHEMES = {"http", "https"}
+MAX_URL_LENGTH = 255
 
 
 class TargetNotAllowed(Exception):
@@ -55,6 +56,8 @@ def validate_target(url: str, allow_local: bool | None = None) -> str:
     if not isinstance(url, str) or not url.strip():
         raise TargetNotAllowed("Enter a target URL.")
     url = url.strip()
+    if len(url) > MAX_URL_LENGTH:
+        raise TargetNotAllowed("The target URL is too long (maximum 255 characters).")
 
     parts = urlsplit(url)
     if parts.scheme.lower() not in ALLOWED_SCHEMES:
@@ -91,6 +94,11 @@ def validate_target(url: str, allow_local: bool | None = None) -> str:
                     "Scanning it is not allowed."
                 )
 
-    netloc = parts.hostname if not parts.port else f"{parts.hostname}:{parts.port}"
+    host_for_netloc = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    netloc = (
+        host_for_netloc
+        if parts.port is None
+        else f"{host_for_netloc}:{parts.port}"
+    )
     path = parts.path or "/"
     return urlunsplit((parts.scheme.lower(), netloc, path, parts.query, ""))

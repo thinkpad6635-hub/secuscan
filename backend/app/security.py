@@ -20,10 +20,6 @@ CSRF_HEADER = "X-Requested-With"
 CSRF_VALUE = "SecuScan"
 
 
-def _wants_json() -> bool:
-    return request.path.startswith("/api/")
-
-
 def json_required(view: Callable):
     """Reject state-changing requests that are not JSON."""
 

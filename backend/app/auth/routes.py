@@ -32,6 +32,8 @@ def validate_password(password: str) -> str | None:
     """Return an error message, or None when the password is acceptable."""
     if len(password) < 8:
         return "Password must be at least 8 characters long."
+    if len(password) > 128:
+        return "Password must be 128 characters or fewer."
     if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
         return "Password must contain at least one letter and one digit."
     return None
@@ -85,6 +87,9 @@ def login():
 
     if not email or not password:
         return api_error("Email and password are required.", 400)
+    if len(password) > 128:
+        login_throttle.record_failure(email)
+        return api_error("Incorrect email or password.", 401)
 
     if login_throttle.is_blocked(email):
         return api_error(

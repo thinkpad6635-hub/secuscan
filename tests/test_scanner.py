@@ -43,6 +43,17 @@ def test_allows_local_when_enabled():
     )
 
 
+def test_ipv6_host_keeps_its_brackets():
+    assert validate_target("http://[::1]:5000/", allow_local=True) == (
+        "http://[::1]:5000/"
+    )
+
+
+def test_rejects_overlong_target_url():
+    with pytest.raises(TargetNotAllowed, match="too long"):
+        validate_target("http://127.0.0.1/" + "a" * 300, allow_local=True)
+
+
 def test_redirect_target_is_revalidated(vulnerable_server):
     session = build_session()
     budget = RequestBudget(max_requests=5)

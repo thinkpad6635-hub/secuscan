@@ -94,12 +94,10 @@ class ProductionConfig(BaseConfig):
     DEBUG = False
     ENV = "production"
     SESSION_COOKIE_SECURE = True
-
-    def __init__(self) -> None:
-        if not os.environ.get("SECRET_KEY"):
-            raise RuntimeError(
-                "SECRET_KEY must be set in the environment when running in production."
-            )
+    # Public deployments must opt in explicitly before scanning internal hosts.
+    ALLOW_LOCAL_TARGETS = _as_bool(os.environ.get("ALLOW_LOCAL_TARGETS"), False)
+    # Checked by `create_app`; classes are not instantiated when Flask loads them.
+    REQUIRE_SECRET_KEY = True
 
 
 CONFIGS = {
