@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from flask import Blueprint, current_app, request
+from flask import Blueprint, Response, current_app, request
 from flask_login import current_user
 
 from ..errors import api_error
 from ..extensions import db
 from ..models import Scan, utcnow
 from ..remediation.service import get_remediation
+from ..reports.pdf import build_report
 from ..scanner.base import severity_rank
 from ..scanner.targets import TargetNotAllowed, validate_target
 from ..security import csrf_header_required, json_required, login_required_json
@@ -163,6 +164,32 @@ def get_scan(scan_id: int):
         "log": live["log"],
         "findings": finding_payload,
     }
+
+
+@bp.get("/<int:scan_id>/report.pdf")
+@login_required_json
+def download_report(scan_id: int):
+    db.session.expire_all()
+    scan = _visible_scan(scan_id)
+    if scan is None:
+        return api_error("Scan not found.", 404)
+    if scan.status != "completed":
+        return api_error(
+            "The PDF report is available only after the scan has completed.", 409
+        )
+
+    findings = sorted(
+        scan.findings,
+        key=lambda finding: (severity_rank(finding.severity), finding.finding_id),
+    )
+    pdf_bytes = build_report(scan, findings)
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="secuscan-report-{scan_id}.pdf"'
+        },
+    )
 
 
 @bp.delete("/<int:scan_id>")
