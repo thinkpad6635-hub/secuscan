@@ -10,7 +10,6 @@ from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy.pool import StaticPool
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 INSTANCE_DIR = BASE_DIR / "instance"
@@ -78,12 +77,11 @@ class TestingConfig(BaseConfig):
     DEBUG = False
     ENV = "testing"
     SECRET_KEY = "testing-secret-key"
+    # `create_app` replaces this with a unique temporary SQLite file so the
+    # background scan thread and the test thread see the same data.
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
-    # One shared connection keeps the in-memory database visible to worker
-    # threads used by the background scan runner.
     SQLALCHEMY_ENGINE_OPTIONS = {
-        "poolclass": StaticPool,
-        "connect_args": {"check_same_thread": False},
+        "connect_args": {"check_same_thread": False, "timeout": 30}
     }
     SESSION_COOKIE_SECURE = False
     ALLOW_LOCAL_TARGETS = True

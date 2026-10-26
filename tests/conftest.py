@@ -21,9 +21,19 @@ def reset_login_throttle():
 
 @pytest.fixture()
 def app():
+    from backend.app.extensions import db
+
     application = create_app("testing")
     with application.app_context():
         yield application
+        db.session.remove()
+        db.engine.dispose()
+    test_db = application.config.get("TEST_DB_FILE")
+    if test_db:
+        try:
+            test_db.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 @pytest.fixture()

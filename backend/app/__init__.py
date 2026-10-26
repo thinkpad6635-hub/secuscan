@@ -26,6 +26,16 @@ def create_app(config_name: str | None = None) -> Flask:
     instance_path = BASE_DIR / "instance"
     instance_path.mkdir(parents=True, exist_ok=True)
 
+    if app.config.get("TESTING"):
+        # Each test app gets its own throw-away SQLite file. A file (rather than
+        # :memory:) lets the background scan thread share the same database.
+        import tempfile
+        import uuid
+
+        test_db = Path(tempfile.gettempdir()) / f"secuscan_test_{uuid.uuid4().hex}.db"
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{test_db.as_posix()}"
+        app.config["TEST_DB_FILE"] = test_db
+
     db.init_app(app)
     login_manager.init_app(app)
     login_manager.login_message = None
