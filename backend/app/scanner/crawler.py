@@ -21,6 +21,9 @@ from .targets import TargetNotAllowed, validate_target
 USER_AGENT = "SecuScan/1.0 (educational scanner)"
 MAX_REQUESTS = 150
 MAX_PAGES = 15
+# Heavy (Pro / free-quota) scans may look deeper, but stay capped and polite.
+HEAVY_MAX_REQUESTS = 600
+HEAVY_MAX_PAGES = 50
 TIMEOUT_SECONDS = 8
 MAX_BYTES = 2 * 1024 * 1024
 DELAY_SECONDS = 0.1
@@ -95,6 +98,9 @@ class ScanContext:
     params: list[Param] = field(default_factory=list)
     budget: RequestBudget = field(default_factory=lambda: RequestBudget())
     allow_local: bool = True
+    # True for heavy scans: modules may run their extra, deeper probes.
+    deep: bool = False
+    max_pages: int = MAX_PAGES
 
     def log(self, message: str) -> None:
         """Kept for modules that want to add a note; progress owns real logging."""
@@ -262,12 +268,19 @@ def crawl(
     allow_local: bool = True,
     budget: RequestBudget | None = None,
     on_progress: Callable[[str, int, str], None] | None = None,
+    deep: bool = False,
+    max_pages: int = MAX_PAGES,
 ) -> ScanContext:
     """Fetch the start page and its same-origin links, then collect test inputs."""
     budget = budget or RequestBudget()
     session = build_session()
     ctx = ScanContext(
-        base_url=base_url, session=session, budget=budget, allow_local=allow_local
+        base_url=base_url,
+        session=session,
+        budget=budget,
+        allow_local=allow_local,
+        deep=deep,
+        max_pages=max_pages,
     )
 
     first = http_request(
@@ -303,7 +316,7 @@ def crawl(
     seen = {_clean_url(first.url)}
     queue = [link for link in links if link not in seen]
 
-    while queue and len(pages) < MAX_PAGES and budget.remaining > 0:
+    while queue and len(pages) < max_pages and budget.remaining > 0:
         next_url = queue.pop(0)
         if next_url in seen:
             continue
@@ -339,7 +352,7 @@ def crawl(
             if link not in seen and link not in queue:
                 queue.append(link)
         if on_progress:
-            percent = 10 + int(15 * len(pages) / MAX_PAGES)
+            percent = 10 + int(15 * len(pages) / max_pages)
             on_progress("crawl", min(percent, 25), f"Fetched {result.url}")
 
     ctx.pages = pages

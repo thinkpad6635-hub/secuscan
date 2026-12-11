@@ -158,6 +158,122 @@ def test_engine_full_run_finds_all_four_categories(app, vulnerable_server):
         assert finding.severity in {"critical", "high", "medium", "low"}
 
 
+# ---------------------------------------------------------------------------
+# Improved module checks (unit-level, no network needed)
+# ---------------------------------------------------------------------------
+
+def _ctx(base_url, page):
+    from backend.app.scanner.crawler import Page, ScanContext, build_session
+
+    return ScanContext(
+        base_url=base_url,
+        session=build_session(),
+        pages=[page],
+        allow_local=True,
+    )
+
+
+def _page(url, headers=None, text="<html><body>hi</body></html>", cookies=None):
+    from backend.app.scanner.crawler import Page
+
+    return Page(
+        url=url,
+        status=200,
+        headers={k.lower(): v for k, v in (headers or {}).items()},
+        text=text,
+        set_cookie=cookies or [],
+    )
+
+
+def test_headers_flags_weak_csp_and_short_hsts():
+    page = _page(
+        "https://example.com/",
+        headers={
+            "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'",
+            "Strict-Transport-Security": "max-age=3600",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=()",
+        },
+    )
+    types = {f.vuln_type for f in headers.check(_ctx("https://example.com/", page))}
+    assert "Weak Content-Security-Policy" in types
+    assert "Weak Strict-Transport-Security" in types
+    assert "Missing Content-Security-Policy" not in types
+    assert "Missing Strict-Transport-Security" not in types
+
+
+def test_headers_flags_samesite_none_without_secure_and_prefix_violations():
+    cookies = [
+        "session=abc; Path=/; SameSite=None",
+        "__Host-token=abc; Path=/",
+        "__Secure-id=xyz; Path=/; HttpOnly; SameSite=Lax",
+    ]
+    page = _page("https://example.com/", cookies=cookies)
+    findings = [f for f in headers.check(_ctx("https://example.com/", page)) if f.vuln_type == "Insecure Cookie Flags"]
+    descriptions = " ".join(f.description for f in findings)
+    assert "SameSite=None" in descriptions
+    assert "__Host-" in descriptions
+    assert "__Secure-" in descriptions
+
+
+def test_headers_flags_mixed_content_on_https_only():
+    text = '<html><script src="http://cdn.example.com/x.js"></script></html>'
+    page = _page("https://example.com/", text=text)
+    types = {f.vuln_type for f in headers.check(_ctx("https://example.com/", page))}
+    assert "Mixed Content" in types
+
+    http_page = _page("http://127.0.0.1/", text=text)
+    http_types = {f.vuln_type for f in headers.check(_ctx("http://127.0.0.1/", http_page))}
+    assert "Mixed Content" not in http_types
+
+
+def test_headers_clean_config_has_no_weak_findings():
+    page = _page(
+        "https://example.com/",
+        headers={
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+            "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=()",
+        },
+        cookies=["session=abc; Secure; HttpOnly; SameSite=Lax; Path=/"],
+    )
+    types = {f.vuln_type for f in headers.check(_ctx("https://example.com/", page))}
+    assert types == set()
+
+
+def test_xss_reflection_context_classification():
+    payload = "secuscanabc\"'<x>"
+    script_page = f"<html><script>var q = '{payload}';</script></html>"
+    attr_page = f'<html><input value="{payload}"></html>'
+    text_page = f"<html><body>{payload}</body></html>"
+    assert "script" in xss.reflection_context(script_page, payload)
+    assert "attribute" in xss.reflection_context(attr_page, payload)
+    assert "plain page text" in xss.reflection_context(text_page, payload)
+
+
+def test_sqli_error_patterns_cover_more_databases():
+    assert sqli._has_error("... sqlite3.OperationalError: near \"'\": syntax error")
+    assert sqli._has_error("pg_query(): Query failed: error near '''")
+    assert sqli._has_error("ORA-00933: SQL command not properly ended")
+    assert not sqli._has_error("a perfectly ordinary results page")
+
+
+def test_libraries_detect_cdn_path_and_query_versions():
+    cdn = '<html><script src="https://cdn.example.com/jquery/1.12.4/jquery.min.js"></script></html>'
+    assert libraries.detect_libraries(cdn, "https://example.com/") == {"jquery": "1.12.4"}
+
+    query = '<html><script src="/js/bootstrap.min.js?v=3.3.7"></script></html>'
+    assert libraries.detect_libraries(query, "https://example.com/") == {"bootstrap": "3.3.7"}
+
+    npm = '<html><script src="https://cdn.example.com/lodash@4.17.20/lodash.min.js"></script></html>'
+    assert libraries.detect_libraries(npm, "https://example.com/") == {"lodash": "4.17.20"}
+
+
 def test_engine_reports_progress_to_100(app, vulnerable_server):
     events = []
     run_scan(vulnerable_server, lambda key, pct, msg: events.append((key, pct)))

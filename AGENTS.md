@@ -79,6 +79,7 @@ All JSON. Errors are always `{"error": "<message>"}` with the right HTTP status.
 - DELETE /api/scans/<id> (owner or admin)
 - GET  /api/scans/<id>/report.pdf
 - GET  /api/admin/stats | /api/admin/users | /api/admin/scans   (admin only, else 403)
+- GET  /api/admin/users/<id>/report.pdf  (admin only; full stored activity, no password hash)
 - PATCH /api/admin/users/<id> {role?,is_active?}
 
 ## Scanner rules

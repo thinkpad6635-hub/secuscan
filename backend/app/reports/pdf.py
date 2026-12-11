@@ -1,4 +1,4 @@
-"""Build a printable PDF report for one completed scan.
+"""Build printable PDF reports for one scan or one user's full stored activity.
 
 Uses reportlab's platypus layout engine. Every piece of text that came from the
 scanned site or the database is XML-escaped first, because reportlab's
@@ -8,7 +8,7 @@ Paragraph parser treats `<`, `>` and `&` as markup.
 from __future__ import annotations
 
 import io
-from datetime import datetime
+from datetime import datetime, timezone
 from xml.sax.saxutils import escape as xml_escape
 
 from reportlab.lib import colors
@@ -83,6 +83,33 @@ def _styles():
             spaceBefore=10,
             spaceAfter=6,
         ),
+        "h3": ParagraphStyle(
+            "ScanH3",
+            parent=styles["Heading3"],
+            fontName="Helvetica-Bold",
+            fontSize=11,
+            textColor=colors.HexColor("#0A0F1E"),
+            spaceBefore=8,
+            spaceAfter=4,
+        ),
+        "cell": ParagraphStyle(
+            "ScanCell",
+            parent=styles["Normal"],
+            fontName="Helvetica",
+            fontSize=8,
+            leading=11,
+            textColor=colors.HexColor("#1A2238"),
+            spaceAfter=0,
+        ),
+        "cell_head": ParagraphStyle(
+            "ScanCellHead",
+            parent=styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=8,
+            leading=11,
+            textColor=colors.white,
+            spaceAfter=0,
+        ),
         "code": ParagraphStyle(
             "ScanCode",
             parent=styles["Code"],
@@ -92,6 +119,44 @@ def _styles():
             textColor=colors.HexColor("#1A2238"),
         ),
     }
+
+
+def _format_time(value) -> str:
+    """Show a stored UTC timestamp in a stable, readable format."""
+    if not isinstance(value, datetime):
+        return "unknown"
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _table(rows: list[list], widths: list[float], styles, header: bool = True) -> Table:
+    """Build a wrapped, printable table from escaped text cells."""
+    data = []
+    for index, row in enumerate(rows):
+        cell_style = styles["cell_head"] if header and index == 0 else styles["cell"]
+        data.append(
+            [
+                cell
+                if isinstance(cell, Paragraph)
+                else Paragraph(xml_escape(str(cell if cell is not None else "")), cell_style)
+                for cell in row
+            ]
+        )
+
+    table = Table(data, colWidths=widths, hAlign="LEFT", repeatRows=1 if header else 0)
+    commands = [
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#C3CCDE")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]
+    if header:
+        commands.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263252")))
+    table.setStyle(TableStyle(commands))
+    return table
 
 
 def _footer(canvas, doc) -> None:
@@ -222,7 +287,7 @@ def build_report(scan, findings) -> bytes:
     styles = _styles()
 
     started = getattr(scan, "started_at", None) or getattr(scan, "completed_at", None)
-    when = started.strftime("%Y-%m-%d %H:%M UTC") if isinstance(started, datetime) else "unknown"
+    when = _format_time(started)
     user = getattr(scan, "user", None)
     who = getattr(user, "username", "unknown") if user is not None else "unknown"
 
@@ -255,5 +320,134 @@ def build_report(scan, findings) -> bytes:
         for finding in findings:
             story.append(KeepTogether(_finding_block(finding, styles)))
 
+    doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
+    return buffer.getvalue()
+
+
+def build_user_report(user, scans, generated_by=None) -> bytes:
+    """Return a full PDF report of one user's stored account and activity."""
+    styles = _styles()
+    scan_list = sorted(
+        list(scans),
+        key=lambda scan: getattr(scan, "scan_id", 0) or 0,
+        reverse=True,
+    )
+    all_findings = [finding for scan in scan_list for finding in scan.findings]
+    status_counts = {status: 0 for status in ("queued", "running", "completed", "failed")}
+    for scan in scan_list:
+        status = str(getattr(scan, "status", "")).lower()
+        if status in status_counts:
+            status_counts[status] += 1
+
+    account_rows = [
+        ["Field", "Value"],
+        ["User ID", str(getattr(user, "user_id", ""))],
+        ["Username", str(getattr(user, "username", ""))],
+        ["Email", str(getattr(user, "email", ""))],
+        ["Role", str(getattr(user, "role", ""))],
+        ["Account status", "Active" if getattr(user, "is_active", True) else "Disabled"],
+        ["Created", _format_time(getattr(user, "created_at", None))],
+    ]
+    status_rows = [["Scan status", "Count"]]
+    for status, count in status_counts.items():
+        status_rows.append([status.capitalize(), str(count)])
+    status_rows.append(["Total scans", str(len(scan_list))])
+    status_rows.append(["Total findings", str(len(all_findings))])
+
+    story = [
+        Paragraph("SecuScan User Report", styles["title"]),
+        Paragraph("Full stored activity for one account", styles["subtitle"]),
+        Paragraph("Generated", styles["label"]),
+        Paragraph(_format_time(datetime.now(timezone.utc)), styles["body"]),
+        Paragraph("Generated by", styles["label"]),
+        Paragraph(xml_escape(str(generated_by or "SecuScan administrator")), styles["body"]),
+        Paragraph("Account", styles["h2"]),
+        _table(account_rows, [45 * mm, 129 * mm], styles),
+        Spacer(1, 10),
+        Paragraph("Summary", styles["h2"]),
+        _summary_table(all_findings, styles),
+        Spacer(1, 8),
+        _table(status_rows, [90 * mm, 30 * mm], styles),
+        Spacer(1, 10),
+        Paragraph("Scope", styles["h2"]),
+        Paragraph(
+            "This report contains stored account details, every scan and every finding "
+            "with its fix. Live progress logs are kept in memory and are not included.",
+            styles["body"],
+        ),
+        Spacer(1, 8),
+    ]
+
+    if scan_list:
+        scan_rows = [["ID", "Target", "Status", "Findings", "Started", "Completed"]]
+        for scan in scan_list:
+            scan_rows.append(
+                [
+                    str(getattr(scan, "scan_id", "")),
+                    str(getattr(scan, "target_url", "")),
+                    str(getattr(scan, "status", "")),
+                    str(len(scan.findings)),
+                    _format_time(getattr(scan, "started_at", None)),
+                    _format_time(getattr(scan, "completed_at", None)),
+                ]
+            )
+        story.extend(
+            [
+                Paragraph("All scans", styles["h2"]),
+                _table(
+                    scan_rows,
+                    [12 * mm, 62 * mm, 20 * mm, 18 * mm, 31 * mm, 31 * mm],
+                    styles,
+                ),
+                Spacer(1, 10),
+            ]
+        )
+    else:
+        story.extend(
+            [
+                Paragraph("All scans", styles["h2"]),
+                Paragraph("No scans recorded for this user.", styles["body"]),
+                Spacer(1, 10),
+            ]
+        )
+
+    if all_findings:
+        story.append(Paragraph("All findings and fixes", styles["h2"]))
+        for scan in scan_list:
+            if not scan.findings:
+                continue
+            story.append(
+                Paragraph(
+                    f"Scan {getattr(scan, 'scan_id', '')}: "
+                    f"{xml_escape(str(getattr(scan, 'target_url', '')))}",
+                    styles["h3"],
+                )
+            )
+            findings = sorted(
+                scan.findings,
+                key=lambda finding: (
+                    SEVERITY_ORDER.index(str(finding.severity).lower())
+                    if str(finding.severity).lower() in SEVERITY_ORDER
+                    else len(SEVERITY_ORDER),
+                    finding.finding_id,
+                ),
+            )
+            for finding in findings:
+                story.append(KeepTogether(_finding_block(finding, styles)))
+    else:
+        story.append(Paragraph("No findings recorded for this user.", styles["body"]))
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=PAGE_MARGIN,
+        rightMargin=PAGE_MARGIN,
+        topMargin=PAGE_MARGIN,
+        bottomMargin=20 * mm,
+        title=f"SecuScan user report {getattr(user, 'user_id', '')}",
+        author="SecuScan",
+        pageCompression=0,
+    )
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
     return buffer.getvalue()

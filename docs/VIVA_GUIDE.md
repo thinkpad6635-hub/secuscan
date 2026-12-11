@@ -230,12 +230,14 @@ render correctly.
 ## 10. Admin (`admin/routes.py`)
 
 **Five-sentence explanation.** The admin module exposes statistics, a paginated
-user list and a paginated list of all scans. Every route uses `admin_required`,
-which returns 401 for anonymous users and 403 for normal users. An admin can
-change another account's role or active flag with a JSON PATCH request. The route
-refuses to remove the acting admin's own role or deactivate their own account,
-which prevents an accidental lockout. The statistics include total users/scans,
-scans in the last seven days and counts by severity.
+user list, a paginated list of all scans and a full PDF report for one user.
+Every route uses `admin_required`, which returns 401 for anonymous users and 403
+for normal users. An admin can change another account's role or active flag with
+a JSON PATCH request, and the route refuses self-demotion or self-deactivation.
+The statistics include total users/scans, scans in the last seven days and
+counts by severity. The user report combines account fields, every stored scan,
+every finding and its remediation, while never exposing password hashes or
+in-memory progress logs.
 
 **What could go wrong.** The self-protection applies only to the acting admin, so
 an admin can still demote or deactivate every other admin and must do role
@@ -251,6 +253,9 @@ changes carefully.
 3. *Can an admin see other users' scan details?* Yes. Admin routes list all scans,
    and the normal scan-detail route allows the owner or an admin; other users get
    404 so they cannot confirm a scan exists.
+4. *What is in the full user report?* Account fields, status and severity
+   summaries, every stored scan and every finding with its fix. It is built from
+   database rows, so password hashes and short-lived progress logs are excluded.
 
 ## What this tool cannot do
 
@@ -296,7 +301,8 @@ one finding block.
 
 **2:30-2:50 - Show admin and safety.** Log out, log in as
 `admin@secuscan.dev` / `Admin@12345`, open **Admin**, and show user/scan counts
-and role controls. Point out the self-demotion guard.
+and role controls. Click **Download PDF** on a user row and show the full report.
+Point out the self-demotion guard.
 
 **2:50-3:00 - Close with honesty.** "The tool covers four checks, not everything.
 The login throttle and live progress are in memory, and it does not execute

@@ -72,6 +72,70 @@ def add_csp(response):
         ),
     },
     {
+        "vuln_type": "Weak Content-Security-Policy",
+        "fix_summary": (
+            "Remove 'unsafe-inline' and 'unsafe-eval' from script sources and avoid "
+            "wildcard sources. Move inline scripts into external files and, where "
+            "you must keep them, use nonces or hashes instead."
+        ),
+        "code_example": """# Stricter script policy (Flask example)
+response.headers["Content-Security-Policy"] = (
+    "default-src 'self'; script-src 'self' 'nonce-RANDOM_VALUE'; "
+    "object-src 'none'; base-uri 'self'"
+)
+# Generate a fresh nonce per response and put it on your script tags:
+# <script nonce="{{ nonce }}">""",
+        "reference_link": (
+            "https://cheatsheetseries.owasp.org/cheatsheets/"
+            "Content_Security_Policy_Cheat_Sheet.html"
+        ),
+    },
+    {
+        "vuln_type": "Missing Permissions-Policy",
+        "fix_summary": (
+            "Send a Permissions-Policy header that disables powerful features your "
+            "site does not need (camera, microphone, geolocation, payments) and "
+            "limits the rest to your own origin."
+        ),
+        "code_example": """# Flask
+response.headers["Permissions-Policy"] = (
+    "camera=(), microphone=(), geolocation=(), payment=()"
+)
+# nginx
+# add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;""",
+        "reference_link": "https://owasp.org/www-project-secure-headers/",
+    },
+    {
+        "vuln_type": "Weak Strict-Transport-Security",
+        "fix_summary": (
+            "Use an HSTS max-age of at least one year (31536000) and add "
+            "includeSubDomains once every subdomain supports HTTPS, so browsers "
+            "cannot be downgraded back to HTTP."
+        ),
+        "code_example": """# Flask - only meaningful over HTTPS
+response.headers["Strict-Transport-Security"] = (
+    "max-age=31536000; includeSubDomains"
+)""",
+        "reference_link": (
+            "https://cheatsheetseries.owasp.org/cheatsheets/"
+            "HTTP_Strict_Transport_Security_Cheat_Sheet.html"
+        ),
+    },
+    {
+        "vuln_type": "Mixed Content",
+        "fix_summary": (
+            "Load every script, stylesheet, image and frame over HTTPS on HTTPS "
+            "pages. Replace http:// resource URLs with https:// (or the "
+            "protocol-relative // form) and fix any hard-coded insecure URLs."
+        ),
+        "code_example": """<!-- Wrong: downgrades the page and can be tampered with -->
+<script src="http://cdn.example.com/lib.js"></script>
+
+<!-- Right -->
+<script src="https://cdn.example.com/lib.js"></script>""",
+        "reference_link": "https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content",
+    },
+    {
         "vuln_type": "Missing X-Frame-Options",
         "fix_summary": (
             "Send X-Frame-Options: DENY (or SAMEORIGIN if you must be framed by "

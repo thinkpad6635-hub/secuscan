@@ -8,6 +8,8 @@
  *   #/app/results/<id>      scan results
  *   #/app/settings          account settings
  *   #/app/admin             admin panel
+ *   #/app/user-details      admin: all users (cards)
+ *   #/app/user-details/<id> admin: one user's profile and charts
  */
 (function () {
   "use strict";
@@ -16,13 +18,18 @@
   var ui = SecuScan.ui;
 
   var state = { user: null };
-  var PANELS = ["new", "history", "results", "settings", "admin"];
+  var PANELS = ["new", "history", "results", "settings", "admin", "userdetails"];
   var TITLES = {
     new: "New scan",
     history: "Scan history",
     results: "Scan results",
     settings: "Account settings",
-    admin: "Admin panel"
+    admin: "Admin panel",
+    userdetails: "User details"
+  };
+  var EYEBROWS = {
+    admin: "Administration",
+    userdetails: "Administration"
   };
 
   /* ------------------------------------------------------------- Session */
@@ -36,15 +43,24 @@
     var name = ui.$("#user-name");
     var role = ui.$("#user-role");
     var adminNav = ui.$("#nav-admin");
+    var userDetailsNav = ui.$("#nav-user-details");
 
+    var avatar = ui.$("#user-avatar");
     if (user) {
       name.textContent = user.username;
       role.textContent = user.role === "admin" ? "Administrator" : "Member";
+      if (avatar) {
+        avatar.textContent = (user.username || "?").trim().charAt(0).toUpperCase();
+      }
     } else {
       name.textContent = "\u2014";
       role.textContent = "";
+      if (avatar) avatar.textContent = "?";
     }
     adminNav.hidden = !(user && user.role === "admin");
+    if (userDetailsNav) {
+      userDetailsNav.hidden = !(user && user.role === "admin");
+    }
   }
 
   async function refreshSession() {
@@ -95,11 +111,33 @@
       ui.$("#panel-" + panel).hidden = panel !== name;
     });
 
+    var eyebrow = ui.$("#view-eyebrow");
+    var topAction = ui.$("#topbar-new-scan");
+    var eyebrowText = EYEBROWS[name] || "";
+    var adminView = name === "admin" || name === "userdetails";
+
     ui.$("#view-title").textContent = TITLES[name] || "SecuScan";
+    eyebrow.textContent = eyebrowText;
+    eyebrow.hidden = !eyebrowText;
+    topAction.hidden = name === "new" || adminView;
     document.title = (TITLES[name] || "SecuScan") + " \u00b7 SecuScan";
 
+    var sidebarBrand = document.querySelector(".sidebar .brand");
+    var sidebarNote = document.querySelector(".sidebar-note");
+    if (sidebarBrand) sidebarBrand.setAttribute("href", adminView ? "#/app/admin" : "#/app/new");
+    if (sidebarNote) sidebarNote.hidden = adminView;
+
     ui.$$("[data-nav]").forEach(function (link) {
-      var active = link.getAttribute("data-nav") === name;
+      var nav = link.getAttribute("data-nav");
+      var active = nav === name;
+      var userNav = nav === "new" || nav === "history" || nav === "settings";
+      var adminOnly = nav === "admin" || nav === "userdetails";
+      var isAdmin = !!(state.user && state.user.role === "admin");
+      if (adminOnly) {
+        link.hidden = !isAdmin;
+      } else {
+        link.hidden = adminView && userNav;
+      }
       link.classList.toggle("is-active", active);
       if (active) {
         link.setAttribute("aria-current", "page");
@@ -120,6 +158,9 @@
       var section = parts[1] || "new";
       if (section === "results") {
         return { name: "app", panel: "results", scanId: parts[2] };
+      }
+      if (section === "user-details") {
+        return { name: "app", panel: "userdetails", userId: parts[2] };
       }
       if (["new", "history", "settings", "admin"].indexOf(section) === -1) {
         section = "new";
@@ -157,9 +198,20 @@
       return;
     }
 
-    if (target.panel === "admin" && state.user.role !== "admin") {
-      ui.toast("The admin panel is for administrators only.", "error");
+    if (
+      (target.panel === "admin" || target.panel === "userdetails") &&
+      state.user.role !== "admin"
+    ) {
+      ui.toast("This section is for administrators only.", "error");
       window.location.hash = "#/app/new";
+      return;
+    }
+
+    if (
+      state.user.role === "admin" &&
+      ["new", "history", "settings"].indexOf(target.panel) !== -1
+    ) {
+      window.location.hash = "#/app/admin";
       return;
     }
 
@@ -177,6 +229,8 @@
       SecuScan.settings.open();
     } else if (target.panel === "admin") {
       SecuScan.admin.open();
+    } else if (target.panel === "userdetails") {
+      SecuScan.admin.openUserDetails(target.userId);
     }
   }
 

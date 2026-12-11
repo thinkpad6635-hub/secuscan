@@ -35,6 +35,11 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), nullable=False, default="user")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    # Subscription: "free" users get a small number of heavy scans (see the
+    # subscriptions service), "pro" users run heavy scans without that cap.
+    plan = db.Column(db.String(20), nullable=False, default="free")
+    heavy_scans_used = db.Column(db.Integer, nullable=False, default=0)
+    subscription_started_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     scans = db.relationship(
         "Scan", back_populates="user", cascade="all, delete-orphan", lazy="dynamic"
@@ -64,6 +69,9 @@ class User(UserMixin, db.Model):
             "role": self.role,
             "created_at": _iso(self.created_at),
             "is_active": bool(self.is_active),
+            "plan": self.plan or "free",
+            "heavy_scans_used": int(self.heavy_scans_used or 0),
+            "subscription_started_at": _iso(self.subscription_started_at),
         }
 
     def __repr__(self) -> str:  # pragma: no cover - debugging helper
@@ -81,6 +89,8 @@ class Scan(db.Model):
     )
     target_url = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="queued", index=True)
+    # "normal" (standard budgets) or "heavy" (deeper crawl, larger budget).
+    scan_type = db.Column(db.String(20), nullable=False, default="normal")
     started_at = db.Column(db.DateTime(timezone=True), nullable=True)
     completed_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -98,6 +108,7 @@ class Scan(db.Model):
             "user_id": self.user_id,
             "target_url": self.target_url,
             "status": self.status,
+            "scan_type": self.scan_type or "normal",
             "started_at": _iso(self.started_at),
             "completed_at": _iso(self.completed_at),
         }
@@ -161,3 +172,32 @@ class Remediation(db.Model):
 
     def __repr__(self) -> str:  # pragma: no cover - debugging helper
         return f"<Remediation {self.vuln_type}>"
+
+
+class AuditLog(db.Model):
+    """A small admin-visible record of important account and scan actions."""
+
+    __tablename__ = "audit_logs"
+
+    log_id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+    actor_user_id = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True, index=True)
+    actor_username = db.Column(db.String(50), nullable=False, default="system")
+    action = db.Column(db.String(60), nullable=False)
+    target_type = db.Column(db.String(30), nullable=False, default="")
+    target_id = db.Column(db.Integer, nullable=True)
+    details = db.Column(db.String(255), nullable=False, default="")
+
+    actor = db.relationship("User")
+
+    def to_dict(self) -> dict:
+        return {
+            "log_id": self.log_id,
+            "created_at": _iso(self.created_at),
+            "actor_user_id": self.actor_user_id,
+            "actor_username": self.actor_username,
+            "action": self.action,
+            "target_type": self.target_type,
+            "target_id": self.target_id,
+            "details": self.details,
+        }

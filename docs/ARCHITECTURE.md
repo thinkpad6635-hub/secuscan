@@ -18,9 +18,9 @@ live scan progress in memory while storing results in the database.
 | Crawler | `scanner/crawler.py` | Same-origin depth-1 crawl, request budget, timeout and size limits, redirect revalidation. |
 | SSRF guard | `scanner/targets.py` | URL parsing, DNS resolution, private/loopback blocking, URL normalisation. |
 | Remediation | `remediation/seed_data.py`, `service.py` | Canonical fix summaries, code examples and references keyed by `vuln_type`. |
-| Reports | `reports/pdf.py` | XML-escaped ReportLab PDF with summary and finding blocks. |
-| Admin | `admin/routes.py` | Aggregate stats, user list, all-scan list, role/active updates with self-protection. |
-| Frontend | `frontend/` | Hash-routed SPA, API client, polling, forms, tables and PDF link. |
+| Reports | `reports/pdf.py` | XML-escaped ReportLab PDFs for one scan and for one user's full stored activity. |
+| Admin | `admin/routes.py` | Aggregate stats, user list, all-scan list, role/active updates with self-protection, full user report. |
+| Frontend | `frontend/` | Hash-routed SPA, API client, polling, forms, tables and PDF links. |
 | Data | `models.py` | `users`, `scans`, `findings`, `remediations`. |
 
 ## Request flow for one scan
@@ -49,6 +49,16 @@ live scan progress in memory while storing results in the database.
     database scan/finding data with the in-memory progress and log.
 11. `GET /api/scans/<id>/report.pdf` rebuilds the report from the database and
     returns it with `Content-Disposition: attachment`.
+
+## Admin user report
+
+1. An admin opens **All users** and clicks **Download PDF** in a user's row.
+2. `GET /api/admin/users/<id>/report.pdf` checks admin access and loads every
+   stored scan for that user.
+3. `build_user_report()` writes the account fields, severity and status
+   summaries, a table of all scans and every finding with its remediation.
+4. Password hashes and in-memory progress logs are never included. The PDF is
+   built in memory and returned as an attachment.
 
 ```mermaid
 flowchart TD

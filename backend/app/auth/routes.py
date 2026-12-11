@@ -1,4 +1,4 @@
-"""Authentication API: register, login, logout and profile updates.
+﻿"""Authentication API: register, login, logout and profile updates.
 
 Every state-changing route requires JSON plus the `X-Requested-With: SecuScan`
 header. Failed logins are throttled and always return the same generic message
@@ -12,6 +12,7 @@ import re
 from flask import Blueprint, request
 from flask_login import current_user, login_user, logout_user
 
+from ..audit import record_audit
 from ..errors import api_error
 from ..extensions import db
 from ..models import User
@@ -166,3 +167,5 @@ def update_me():
 
     db.session.commit()
     return {"user": user.to_dict()}, 200
+
+

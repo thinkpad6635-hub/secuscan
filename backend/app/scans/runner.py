@@ -54,14 +54,18 @@ def _execute(scan_id: int) -> None:
     scan.started_at = utcnow()
     db.session.commit()
     registry.start(scan_id)
-    registry.log(scan_id, f"Scan started for {scan.target_url}")
+    scan_type = getattr(scan, "scan_type", "normal") or "normal"
+    registry.log(
+        scan_id,
+        f"{'Heavy' if scan_type == 'heavy' else 'Normal'} scan started for {scan.target_url}",
+    )
 
     def on_progress(module: str, percent: int, message: str) -> None:
         registry.update(scan_id, percent, module)
         registry.log(scan_id, message)
 
     try:
-        findings = run_scan(scan.target_url, on_progress)
+        findings = run_scan(scan.target_url, on_progress, scan_type=scan_type)
         for raw in findings:
             db.session.add(
                 Finding(

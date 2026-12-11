@@ -1,17 +1,23 @@
 """SQL injection checks (non-destructive).
 
-Two techniques are used:
+Techniques used:
 
-1. Error-based: send a single quote and a double quote and look for database
-   error messages in the response.
+1. Error-based: send quote probes and look for database error messages in
+   the response (normal scans try `'` and `"`; heavy scans also try the
+   bracketed variants `')` and `")` for inputs inside function calls).
 2. Boolean differential: compare `AND 1=1` (should look like the normal page)
    with `AND 1=2` (should look different when the input reaches the query).
+   Heavy scans add a second pair with quoted strings (`AND '1'='1` /
+   `AND '1'='2`) for string-typed parameters.
 
-No UNION queries, no time delays, no data extraction.
+Responses are compared by content similarity, not just length, so a page
+that changes length for unrelated reasons (timestamps, adverts) does not
+raise a false alarm. No UNION queries, no time delays, no data extraction.
 """
 
 from __future__ import annotations
 
+import difflib
 import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
@@ -37,7 +43,27 @@ ERROR_PATTERNS = [
     re.compile(r"mysql_fetch", re.IGNORECASE),
     re.compile(r"warning:\s+mysql", re.IGNORECASE),
     re.compile(r"\bORA-\d{5}\b"),
+    re.compile(r"sqlite3\.operationalerror|sqlite3\.databaseerror", re.IGNORECASE),
+    re.compile(r"supplied argument is not a valid (mysql|postgresql|sqlite)", re.IGNORECASE),
+    re.compile(r"mysql_(select_db|query|fetch\w*)\s*\(", re.IGNORECASE),
+    re.compile(r"pg_(query|prepare|exec)\s*\(", re.IGNORECASE),
+    re.compile(r"\[microsoft\]\[odbc", re.IGNORECASE),
+    re.compile(r"odbc.*driver", re.IGNORECASE),
+    re.compile(r"jdbc.*exception|com\.mysql\.jdbc|java\.sql\.sqlexception", re.IGNORECASE),
+    re.compile(r"unclosed\s+.*quotation|unterminated quoted string", re.IGNORECASE),
+    re.compile(r"syntax error.*(postgresql|sqlite|mysql)", re.IGNORECASE),
 ]
+
+# Quote probes tried by every scan, plus bracketed ones for heavy scans.
+ERROR_PROBES = ["'", '"']
+HEAVY_ERROR_PROBES = ["')", '")', "\\'"]
+
+# Boolean pairs: (true payload suffix, false payload suffix).
+BOOLEAN_PAIRS = [(" AND 1=1", " AND 1=2")]
+HEAVY_BOOLEAN_PAIRS = [(" AND '1'='1", " AND '1'='2")]
+
+_SIMILAR_RATIO = 0.85
+_DIFFERENT_RATIO = 0.70
 
 
 @dataclass
@@ -123,22 +149,33 @@ def _build_targets(ctx: ScanContext) -> list[_Target]:
     return targets
 
 
+def _content_ratio(a: ResponseData, b: ResponseData) -> float:
+    """How alike two responses are (1.0 = identical), ignoring our own probe."""
+    text_a = a.text or ""
+    text_b = b.text or ""
+    if not text_a and not text_b:
+        return 1.0
+    # Cap the work on very large pages; the first bytes are what differ.
+    return difflib.SequenceMatcher(None, text_a[:20000], text_b[:20000]).ratio()
+
+
 def _materially_different(a: ResponseData, b: ResponseData) -> bool:
     if a.status != b.status:
         return True
-    threshold = max(50, int(0.2 * max(len(a.text), 1)))
-    return abs(len(a.text) - len(b.text)) > threshold
+    return _content_ratio(a, b) < _DIFFERENT_RATIO
 
 
 def _similar(a: ResponseData, b: ResponseData) -> bool:
     if a.status != b.status:
         return False
-    threshold = max(50, int(0.2 * max(len(b.text), 1)))
-    return abs(len(a.text) - len(b.text)) <= threshold
+    return _content_ratio(a, b) >= _SIMILAR_RATIO
 
 
 def check(ctx: ScanContext) -> list[RawFinding]:
     """Run the SQL injection checks and return any findings."""
+    deep = getattr(ctx, "deep", False)
+    probes = ERROR_PROBES + (HEAVY_ERROR_PROBES if deep else [])
+    pairs = BOOLEAN_PAIRS + (HEAVY_BOOLEAN_PAIRS if deep else [])
     findings: list[RawFinding] = []
     for target in _build_targets(ctx):
         if ctx.budget.remaining < 3:
@@ -147,21 +184,32 @@ def check(ctx: ScanContext) -> list[RawFinding]:
             baseline = _send(ctx, target, target.baseline_value)
             if baseline is None:
                 continue
-            single = _send(ctx, target, target.baseline_value + "'")
-            double = _send(ctx, target, target.baseline_value + '"')
-            if (single and _has_error(single.text)) or (double and _has_error(double.text)):
-                findings.append(_finding(target, "database error message"))
+
+            error_hit = False
+            for probe in probes:
+                if ctx.budget.remaining < 1:
+                    break
+                response = _send(ctx, target, target.baseline_value + probe)
+                if response is not None and _has_error(response.text):
+                    error_hit = True
+                    break
+            if error_hit:
+                findings.append(_finding(target, "database error messages"))
                 continue
 
-            true_resp = _send(ctx, target, target.baseline_value + " AND 1=1")
-            false_resp = _send(ctx, target, target.baseline_value + " AND 1=2")
-            if (
-                true_resp
-                and false_resp
-                and _similar(true_resp, baseline)
-                and _materially_different(false_resp, baseline)
-            ):
-                findings.append(_finding(target, "boolean response difference"))
+            for true_suffix, false_suffix in pairs:
+                if ctx.budget.remaining < 2:
+                    break
+                true_resp = _send(ctx, target, target.baseline_value + true_suffix)
+                false_resp = _send(ctx, target, target.baseline_value + false_suffix)
+                if (
+                    true_resp
+                    and false_resp
+                    and _similar(true_resp, baseline)
+                    and _materially_different(false_resp, baseline)
+                ):
+                    findings.append(_finding(target, "boolean response difference"))
+                    break
         except BudgetExceeded:
             break
     return _dedupe(findings)

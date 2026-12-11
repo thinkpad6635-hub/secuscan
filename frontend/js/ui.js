@@ -141,6 +141,15 @@
     document.body.removeChild(link);
   }
 
+  function downloadUserReport(userId) {
+    var link = document.createElement("a");
+    link.href = SecuScan.api.admin.reportUrl(userId);
+    link.setAttribute("download", "secuscan-user-report-" + userId + ".pdf");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   SecuScan.ui = {
     $: $,
     $$: $$,
@@ -155,6 +164,7 @@
     setBusy: setBusy,
     clearChildren: clearChildren,
     moduleLabel: moduleLabel,
-    downloadScanReport: downloadScanReport
+    downloadScanReport: downloadScanReport,
+    downloadUserReport: downloadUserReport
   };
 })();

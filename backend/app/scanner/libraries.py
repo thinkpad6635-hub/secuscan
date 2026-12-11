@@ -30,11 +30,14 @@ def load_database() -> dict:
 
 
 def parse_version(text: str) -> tuple[int, int, int] | None:
-    """Turn a version string such as '1.8.3' into a comparable tuple."""
+    """Turn a version string such as '1.8.3' (or '1.8') into a comparable tuple."""
     match = VERSION_RE.search(text or "")
-    if not match:
-        return None
-    return tuple(int(part) for part in match.groups())
+    if match:
+        return tuple(int(part) for part in match.groups())
+    short = re.search(r"\b(\d+)\.(\d+)\b", text or "")
+    if short:
+        return (int(short.group(1)), int(short.group(2)), 0)
+    return None
 
 
 def compare_versions(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
@@ -52,22 +55,35 @@ def _extract_version(name: str, text: str) -> str | None:
         "jquery": [
             r"jquery[-.v/]?(\d+\.\d+\.\d+)",
             r"jquery(?:\s+javascript\s+library)?\s+v(\d+\.\d+\.\d+)",
+            r"jquery[/@](\d+\.\d+\.\d+)",
+            r"jquery(?:\.min)?\.js\?v=(\d+\.\d+\.\d+)",
+            r"jquery[-._](\d+\.\d+)(?![\d.])",
         ],
         "bootstrap": [
             r"bootstrap[-.v/]?(\d+\.\d+\.\d+)",
             r"bootstrap\s+v(\d+\.\d+\.\d+)",
+            r"bootstrap[/@](\d+\.\d+\.\d+)",
+            r"bootstrap(?:\.min)?\.js\?v=(\d+\.\d+\.\d+)",
+            r"bootstrap[-._](\d+\.\d+)(?![\d.])",
         ],
         "lodash": [
             r"lodash[-.v/]?(\d+\.\d+\.\d+)",
             r"lodash\s+v(\d+\.\d+\.\d+)",
+            r"lodash[/@](\d+\.\d+\.\d+)",
+            r"lodash(?:\.min)?\.js\?v=(\d+\.\d+\.\d+)",
         ],
         "moment": [
             r"moment[-.v/]?(\d+\.\d+\.\d+)",
             r"moment\.js\s+(\d+\.\d+\.\d+)",
+            r"moment[/@](\d+\.\d+\.\d+)",
+            r"moment(?:\.min)?\.js\?v=(\d+\.\d+\.\d+)",
         ],
         "angularjs": [
             r"angular(?:js)?[-.v/]?(\d+\.\d+\.\d+)",
             r"angular\s+v(\d+\.\d+\.\d+)",
+            r"angular(?:js)?[/@](\d+\.\d+\.\d+)",
+            r"angular(?:js)?(?:\.min)?\.js\?v=(\d+\.\d+\.\d+)",
+            r"angular(?:js)?[-._](\d+\.\d+)(?![\d.])",
         ],
     }
     for pattern in patterns.get(name, []):
@@ -83,10 +99,14 @@ def detect_libraries(page_text: str, page_url: str) -> dict[str, str]:
     found: dict[str, str] = {}
     db_names = {lib["name"] for lib in load_database()["libraries"]}
 
+    candidates = []
     for script in soup.find_all("script"):
-        src = script.get("src") or ""
         inline = script.string or ""
-        haystack = f"{src} {inline} {page_url}"
+        candidates.append(f"{script.get('src') or ''} {inline}")
+    for link in soup.find_all("link", href=True):
+        candidates.append(link.get("href") or "")
+    for haystack in candidates:
+        haystack = f"{haystack} {page_url}"
         lowered = haystack.lower()
         for name in db_names:
             if name not in lowered and not (

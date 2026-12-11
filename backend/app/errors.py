@@ -24,9 +24,16 @@ DEFAULT_MESSAGES = {
 }
 
 
-def api_error(message: str, status: int):
-    """Build a standard JSON error response."""
-    return jsonify({"error": message}), status
+def api_error(message: str, status: int, extra: dict | None = None):
+    """Build a standard JSON error response.
+
+    `extra` merges additional machine-readable fields (for example
+    `upgrade_required` on a 402) next to the always-present `error` key.
+    """
+    payload = {"error": message}
+    if extra:
+        payload.update(extra)
+    return jsonify(payload), status
 
 
 def _wants_json() -> bool:

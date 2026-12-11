@@ -54,9 +54,69 @@
       var active = tab.getAttribute("data-tab") === (login ? "login" : "register");
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-selected", active ? "true" : "false");
+      tab.tabIndex = active ? 0 : -1;
     });
     ui.$("#form-login").hidden = !login;
     ui.$("#form-register").hidden = login;
+    var title = ui.$("#auth-title");
+    var subtitle = ui.$("#auth-subtitle");
+    if (title) title.textContent = login ? "Welcome back" : "Create your account";
+    if (subtitle) {
+      subtitle.textContent = login
+        ? "Log in to run scans and read your reports."
+        : "One account for scans, findings and PDF reports.";
+    }
+    var loginSubmit = ui.$("#login-submit");
+    var registerSubmit = ui.$("#register-submit");
+    if (loginSubmit) loginSubmit.textContent = "Log in";
+    if (registerSubmit) registerSubmit.textContent = "Create account";
+  }
+
+  function initPasswordToggles() {
+    ui.$$("[data-password-toggle]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var input = document.getElementById(button.getAttribute("data-password-toggle"));
+        if (!input) return;
+        var showing = input.type === "text";
+        input.type = showing ? "password" : "text";
+        button.textContent = showing ? "Show" : "Hide";
+        button.setAttribute("aria-pressed", showing ? "false" : "true");
+        button.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+        input.focus();
+      });
+    });
+  }
+
+  function updatePasswordMeter() {
+    var input = ui.$("#register-password");
+    var meter = ui.$("#register-password-meter");
+    var label = ui.$("#register-password-meter-label");
+    if (!input || !meter || !label) return;
+    var value = input.value || "";
+    if (!value) {
+      meter.hidden = true;
+      meter.className = "password-meter";
+      label.hidden = true;
+      label.textContent = "";
+      return;
+    }
+    var score = 0;
+    if (value.length >= 8) score += 1;
+    if (value.length >= 12) score += 1;
+    if (/[A-Za-z]/.test(value) && /\d/.test(value)) score += 1;
+    if (/[^A-Za-z0-9]/.test(value)) score += 1;
+    var levels = [
+      { cls: "is-weak", text: "Weak password. Add length, a digit and a symbol." },
+      { cls: "is-weak", text: "Weak password. Add length, a digit and a symbol." },
+      { cls: "is-fair", text: "Fair. A longer password would be stronger." },
+      { cls: "is-good", text: "Good password." },
+      { cls: "is-strong", text: "Strong password." }
+    ];
+    var level = levels[score];
+    meter.hidden = false;
+    meter.className = "password-meter " + level.cls;
+    label.hidden = false;
+    label.textContent = level.text;
   }
 
   function open(mode) {
@@ -64,6 +124,7 @@
     clearErrors(ui.$("#form-login"));
     clearErrors(ui.$("#form-register"));
     setTab(mode);
+    updatePasswordMeter();
   }
 
   function mapServerError(err, prefix) {
@@ -117,7 +178,7 @@
       var data = await SecuScan.api.auth.login(email, password);
       if (SecuScan.session) SecuScan.session.setUser(data.user);
       form.reset();
-      window.location.hash = "#/app/new";
+      window.location.hash = data.user.role === "admin" ? "#/app/admin" : "#/app/new";
     } catch (err) {
       mapServerError(err, "login");
     } finally {
@@ -183,7 +244,7 @@
       if (SecuScan.session) SecuScan.session.setUser(data.user);
       form.reset();
       showBanner("Account created. Taking you to the scanner\u2026", "success");
-      window.location.hash = "#/app/new";
+      window.location.hash = data.user.role === "admin" ? "#/app/admin" : "#/app/new";
     } catch (err) {
       mapServerError(err, "register");
     } finally {
@@ -193,6 +254,11 @@
 
   function init() {
     banner = ui.$("#auth-banner");
+    initPasswordToggles();
+    var registerPassword = ui.$("#register-password");
+    if (registerPassword) {
+      registerPassword.addEventListener("input", updatePasswordMeter);
+    }
     ui.$("#form-login").addEventListener("submit", onLogin);
     ui.$("#form-register").addEventListener("submit", onRegister);
 

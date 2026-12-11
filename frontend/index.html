@@ -1,10 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="SecuScan is a non-destructive web application vulnerability scanner for student projects.">
   <title>SecuScan - web application vulnerability scanner</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/css/app.css">
 </head>
@@ -45,6 +46,11 @@
             <button class="btn btn-ghost btn-lg" type="button" data-auth="login">I have an account</button>
           </div>
           <p class="hero-note">Authorized targets only. Local practice apps and your own projects.</p>
+          <ul class="hero-proof" aria-label="What SecuScan guarantees">
+            <li><strong>150</strong><span>max requests per scan</span></li>
+            <li><strong>0</strong><span>data extracted or changed</span></li>
+            <li><strong>4</strong><span>checks, every finding explained</span></li>
+          </ul>
         </div>
 
         <div class="terminal-card" aria-hidden="true">
@@ -64,20 +70,28 @@
         </div>
         <div class="check-grid">
           <article class="check-card">
+            <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
             <h3>SQL injection</h3>
             <p>Looks for database error messages and boolean response differences from harmless quote probes.</p>
+            <span class="sev-badge sev-critical">Critical risk</span>
           </article>
           <article class="check-card">
+            <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 5l-2 14"/></svg></span>
             <h3>Reflected XSS</h3>
             <p>Injects an inert marker and checks whether the page reflects it without escaping.</p>
+            <span class="sev-badge sev-high">High risk</span>
           </article>
           <article class="check-card">
+            <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"/></svg></span>
             <h3>Headers &amp; cookies</h3>
             <p>Reviews CSP, frame protection, HSTS, content-type and cookie flags per site.</p>
+            <span class="sev-badge sev-medium">Medium risk</span>
           </article>
           <article class="check-card">
+            <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
             <h3>Outdated libraries</h3>
             <p>Detects old JavaScript libraries against a small offline list you can verify on NVD.</p>
+            <span class="sev-badge sev-high">High risk</span>
           </article>
         </div>
       </section>
@@ -118,6 +132,9 @@
         <span>SecuScan</span>
       </a>
 
+      <h1 class="auth-title" id="auth-title">Welcome back</h1>
+      <p class="auth-subtitle" id="auth-subtitle">Log in to run scans and read your reports.</p>
+
       <div class="tabs" role="tablist" aria-label="Authentication">
         <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="login">Log in</button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-tab="register">Sign up</button>
@@ -133,7 +150,10 @@
         </div>
         <div class="field">
           <label for="login-password">Password</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error" required>
+          <div class="password-wrap">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error" required>
+            <button class="password-toggle" type="button" data-password-toggle="login-password" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
           <p class="field-error" id="login-password-error" hidden></p>
         </div>
         <button class="btn btn-primary btn-block" type="submit" id="login-submit">Log in</button>
@@ -153,14 +173,20 @@
         </div>
         <div class="field">
           <label for="register-password">Password</label>
-          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="register-password-hint register-password-error" required>
+          <div class="password-wrap">
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="register-password-hint register-password-error" required>
+            <button class="password-toggle" type="button" data-password-toggle="register-password" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
           <p class="hint" id="register-password-hint">At least 8 characters, with one letter and one digit.</p>
+          <div class="password-meter" id="register-password-meter" hidden aria-hidden="true"><span class="password-meter-bar"></span></div>
+          <p class="password-meter-label hint" id="register-password-meter-label" hidden></p>
           <p class="field-error" id="register-password-error" hidden></p>
         </div>
         <button class="btn btn-primary btn-block" type="submit" id="register-submit">Create account</button>
       </form>
 
       <p class="auth-back"><a href="#/">Back to home</a></p>
+      <p class="auth-assurance">Passwords are stored hashed. SecuScan never scans a site you have not authorized.</p>
     </div>
   </section>
 
@@ -191,21 +217,32 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M12 8v8"/></svg>
           <span>Admin panel</span>
         </a>
+        <a href="#/app/user-details" data-nav="userdetails" id="nav-user-details" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.5M18.6 15.3c1.6.7 2.6 2.2 3 4.2"/></svg>
+          <span>User details</span>
+        </a>
       </nav>
 
       <div class="user-chip">
+        <span class="avatar" id="user-avatar" aria-hidden="true">?</span>
         <div class="user-meta">
           <span class="user-name" id="user-name">&mdash;</span>
           <span class="user-role" id="user-role"></span>
         </div>
         <button class="btn btn-ghost btn-sm" type="button" id="logout-button">Log out</button>
       </div>
+      <p class="sidebar-note">Non-destructive checks only. 150 requests max per scan.</p>
     </aside>
 
     <div class="app-main">
       <header class="app-topbar">
-        <h1 id="view-title">New scan</h1>
-        <a class="btn btn-ghost btn-sm" href="#/app/new">New scan</a>
+        <div class="app-topbar-title">
+          <p class="app-eyebrow" id="view-eyebrow" hidden>Administration</p>
+          <h1 id="view-title">New scan</h1>
+        </div>
+        <div class="app-topbar-actions">
+          <a class="btn btn-ghost btn-sm" id="topbar-new-scan" href="#/app/new">New scan</a>
+        </div>
       </header>
 
       <main class="content" id="app-content">
@@ -238,9 +275,43 @@
               <span>I am authorized to test this target</span>
             </label>
 
+            <p class="scan-url-state hint" id="scan-url-state" aria-live="polite"></p>
+            <fieldset class="scan-type-field">
+              <legend>Scan depth</legend>
+              <div class="scan-type-grid" role="radiogroup" aria-label="Scan depth">
+                <label class="scan-type-card" id="card-normal">
+                  <input type="radio" name="scan_type" value="normal" checked>
+                  <span class="scan-type-name">Normal scan</span>
+                  <span class="scan-type-desc">Up to 15 pages, 150 requests. The four core checks.</span>
+                  <span class="scan-type-tag">Unlimited on Free</span>
+                </label>
+                <label class="scan-type-card" id="card-heavy">
+                  <input type="radio" name="scan_type" value="heavy">
+                  <span class="scan-type-name">Heavy scan</span>
+                  <span class="scan-type-desc">Up to 50 pages, 600 requests, deeper probes in every module.</span>
+                  <span class="scan-type-tag" id="heavy-quota-tag">5 free heavy scans</span>
+                </label>
+              </div>
+              <p class="hint" id="subscription-quota" aria-live="polite"></p>
+            </fieldset>
+
+            <div class="upgrade-banner" id="upgrade-banner" hidden>
+              <div>
+                <strong>You have used all 5 free heavy scans.</strong>
+                <p>Upgrade to Pro for unlimited heavy scans, or switch to a normal scan above. Demo checkout â€” no real payment is taken.</p>
+              </div>
+              <button class="btn btn-primary" type="button" id="upgrade-button">Upgrade to Pro</button>
+            </div>
+
             <p class="field-error" id="scan-error" role="alert" hidden></p>
             <button class="btn btn-primary" type="submit" id="scan-submit" disabled>Start scan</button>
           </form>
+
+          <ul class="scan-limits" aria-label="Scan limits and what happens next">
+            <li><strong>Crawl</strong><span id="scan-limits-crawl">Same-origin only, max 15 pages</span></li>
+            <li><strong>Checks</strong><span>SQLi, XSS, headers, libraries</span></li>
+            <li><strong>Then</strong><span>Findings with fixes + PDF report</span></li>
+          </ul>
 
           <div id="live-scan" class="live" hidden aria-live="polite">
             <div class="live-head">
@@ -267,9 +338,38 @@
         <!-- History -->
         <section class="panel" id="panel-history" hidden>
           <div class="panel-head">
-            <h2>Scan history</h2>
-            <p class="muted">Your scans, newest first.</p>
+            <div>
+              <h2>Scan history</h2>
+              <p class="muted">Track targets, compare results, and rescan quickly.</p>
+            </div>
           </div>
+
+          <div class="summary-cards" id="history-stats"></div>
+          <div class="panel-subsection">
+            <div class="panel-subsection-head">
+              <h3>Progress snapshot</h3>
+              <p class="muted" id="history-comparison">Complete two scans to see what changed between them.</p>
+            </div>
+            <div class="trend-bars" id="history-trend" aria-label="Recent scan totals"></div>
+          </div>
+
+          <div class="history-toolbar">
+            <div class="field history-search">
+              <label for="history-search">Search targets</label>
+              <input id="history-search" type="search" placeholder="Filter by target URL" autocomplete="off">
+            </div>
+            <div class="field history-filter">
+              <label for="history-status">Status</label>
+              <select id="history-status">
+                <option value="">All statuses</option>
+                <option value="completed">Completed</option>
+                <option value="running">Running</option>
+                <option value="queued">Queued</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+          </div>
+
           <div id="history-empty" class="empty" hidden>
             <p>No scans yet. Start your first scan to see it here.</p>
             <a class="btn btn-primary" href="#/app/new">Start a scan</a>
@@ -303,7 +403,14 @@
             </div>
           </div>
 
+          <div id="results-verdict" class="verdict" hidden></div>
           <div class="summary-cards" id="results-summary"></div>
+          <div class="distribution" id="results-distribution" hidden aria-hidden="true"></div>
+
+          <div class="results-toolbar" id="results-toolbar" hidden>
+            <div class="filter-chips" id="results-filters" role="group" aria-label="Filter findings by severity"></div>
+            <button class="btn btn-ghost btn-sm" type="button" id="results-expand-all">Expand all</button>
+          </div>
 
           <div id="results-empty" class="empty" hidden>
             <p>No issues found by the four checks. That is good news, but it is not a guarantee.</p>
@@ -318,6 +425,31 @@
             <h2>Account settings</h2>
             <p class="muted">Update your profile or change your password.</p>
           </div>
+
+          <section class="subscription-card" id="subscription-card" aria-label="Subscription">
+            <div class="subscription-head">
+              <h3>Subscription</h3>
+              <span class="role-badge" id="subscription-plan-badge">Free</span>
+            </div>
+            <p class="muted" id="subscription-summary">Loading your planâ€¦</p>
+            <div class="quota-track" id="subscription-quota-track" hidden>
+              <span class="quota-fill" id="subscription-quota-fill"></span>
+            </div>
+            <div class="plan-grid">
+              <div class="plan-card">
+                <strong>Free</strong>
+                <p>Unlimited normal scans (15 pages, 150 requests) plus 5 heavy scans. All four core checks and PDF reports included.</p>
+              </div>
+              <div class="plan-card plan-card-pro">
+                <strong>Pro</strong>
+                <p>Unlimited heavy scans (50 pages, 600 requests) with the deeper probes in every module. Demo checkout â€” no real payment is taken.</p>
+              </div>
+            </div>
+            <div class="subscription-actions">
+              <button class="btn btn-primary" type="button" id="subscription-upgrade">Upgrade to Pro</button>
+              <button class="btn btn-ghost" type="button" id="subscription-cancel" hidden>Cancel Pro</button>
+            </div>
+          </section>
 
           <form id="profile-form" class="stack form-narrow" novalidate>
             <h3>Profile</h3>
@@ -340,7 +472,10 @@
             </div>
             <div class="field">
               <label for="settings-new-password">New password</label>
-              <input id="settings-new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+              <div class="password-wrap">
+                <input id="settings-new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+                <button class="password-toggle" type="button" data-password-toggle="settings-new-password" aria-label="Show password" aria-pressed="false">Show</button>
+              </div>
               <p class="hint">At least 8 characters, with one letter and one digit.</p>
             </div>
             <button class="btn btn-primary" type="submit" id="password-submit">Change password</button>
@@ -348,49 +483,139 @@
         </section>
 
         <!-- Admin -->
-        <section class="panel" id="panel-admin" hidden>
-          <div class="panel-head">
-            <h2>Admin panel</h2>
-            <p class="muted">Platform activity and account management.</p>
-          </div>
-
-          <div class="summary-cards" id="admin-stats"></div>
-
-          <div class="tabs tabs-inline" role="tablist" aria-label="Admin tables">
-            <button class="tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="scans">All scans</button>
-            <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="users">All users</button>
-          </div>
-
-          <div id="admin-scans">
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr><th scope="col">Target</th><th scope="col">User</th><th scope="col">Status</th><th scope="col">Findings</th><th scope="col">Started</th></tr>
-                </thead>
-                <tbody id="admin-scans-body"></tbody>
-              </table>
+        <section class="panel panel-wide admin-panel" id="panel-admin" hidden>
+          <div class="panel-head admin-head">
+            <div>
+              <p class="eyebrow">Administration</p>
+              <h2>Platform overview</h2>
+              <p class="muted">Monitor scan activity, manage accounts, and review user reports from one place.</p>
             </div>
-            <nav class="pagination" aria-label="Scan pages">
-              <button class="btn btn-ghost btn-sm" type="button" id="admin-scans-prev">Previous</button>
-              <span class="mono" id="admin-scans-page"></span>
-              <button class="btn btn-ghost btn-sm" type="button" id="admin-scans-next">Next</button>
-            </nav>
+            <div class="admin-head-note" aria-hidden="true">
+              <span class="admin-head-dot"></span>
+              <span>Admin workspace</span>
+            </div>
           </div>
 
-          <div id="admin-users" hidden>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Scans</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
-                </thead>
-                <tbody id="admin-users-body"></tbody>
-              </table>
+          <div class="summary-cards admin-stats" id="admin-stats" aria-label="Platform statistics"></div>
+
+          <div class="admin-console">
+            <div class="admin-console-head">
+              <div>
+                <h3 class="admin-console-title">Platform records</h3>
+                <p class="muted admin-console-sub">Scans, user accounts, and recent admin activity.</p>
+              </div>
+              <div class="tabs tabs-inline admin-tabs" role="tablist" aria-label="Admin tables">
+                <button class="tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="scans" aria-controls="admin-scans" id="admin-tab-scans">All scans</button>
+                <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="users" aria-controls="admin-users" id="admin-tab-users">All users</button>
+                <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="audit" aria-controls="admin-audit" id="admin-tab-audit">Audit log</button>
+              </div>
             </div>
-            <nav class="pagination" aria-label="User pages">
-              <button class="btn btn-ghost btn-sm" type="button" id="admin-users-prev">Previous</button>
-              <span class="mono" id="admin-users-page"></span>
-              <button class="btn btn-ghost btn-sm" type="button" id="admin-users-next">Next</button>
-            </nav>
+
+            <div id="admin-scans" role="tabpanel" aria-labelledby="admin-tab-scans">
+              <div class="admin-toolbar">
+                <div class="field admin-search">
+                  <label for="admin-scan-search">Search scans</label>
+                  <input id="admin-scan-search" type="search" placeholder="Target, username or email" autocomplete="off">
+                </div>
+                <div class="field admin-filter">
+                  <label for="admin-scan-status">Status</label>
+                  <select id="admin-scan-status">
+                    <option value="">All statuses</option>
+                    <option value="completed">Completed</option>
+                    <option value="running">Running</option>
+                    <option value="queued">Queued</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table admin-table">
+                  <thead>
+                    <tr><th scope="col">Target</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Findings</th><th scope="col">Started</th></tr>
+                  </thead>
+                  <tbody id="admin-scans-body"></tbody>
+                </table>
+              </div>
+              <nav class="pagination" aria-label="Scan pages">
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-scans-prev">Previous</button>
+                <span class="mono" id="admin-scans-page"></span>
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-scans-next">Next</button>
+              </nav>
+            </div>
+
+            <div id="admin-users" role="tabpanel" aria-labelledby="admin-tab-users" hidden>
+              <div class="admin-toolbar">
+                <div class="field admin-search">
+                  <label for="admin-user-search">Search users</label>
+                  <input id="admin-user-search" type="search" placeholder="Username or email" autocomplete="off">
+                </div>
+                <div class="admin-toolbar-actions">
+                  <button class="btn btn-ghost btn-sm" type="button" id="admin-users-activate">Activate selected</button>
+                  <button class="btn btn-ghost btn-sm btn-delete" type="button" id="admin-users-deactivate">Deactivate selected</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table admin-table">
+                  <thead>
+                    <tr><th scope="col"><span class="sr-only">Select</span></th><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Scans</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+                  </thead>
+                  <tbody id="admin-users-body"></tbody>
+                </table>
+              </div>
+              <nav class="pagination" aria-label="User pages">
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-users-prev">Previous</button>
+                <span class="mono" id="admin-users-page"></span>
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-users-next">Next</button>
+              </nav>
+            </div>
+
+            <div id="admin-audit" role="tabpanel" aria-labelledby="admin-tab-audit" hidden>
+              <div class="table-wrap">
+                <table class="data-table admin-table">
+                  <thead>
+                    <tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Details</th></tr>
+                  </thead>
+                  <tbody id="admin-audit-body"></tbody>
+                </table>
+              </div>
+              <nav class="pagination" aria-label="Audit log pages">
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-audit-prev">Previous</button>
+                <span class="mono" id="admin-audit-page"></span>
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-audit-next">Next</button>
+              </nav>
+            </div>
+          </div>
+        </section>
+
+        <!-- User details (admin only) -->
+        <section class="panel panel-wide" id="panel-userdetails" hidden>
+          <!-- List of all users -->
+          <div id="userdetails-list">
+            <div class="panel-head">
+              <h2>User details</h2>
+              <p class="muted">Open any user to see their scans, findings charts and full PDF report.</p>
+            </div>
+
+            <div class="summary-cards" id="userdetails-summary"></div>
+
+            <div class="userdetails-search field">
+              <label for="userdetails-search-input">Search users</label>
+              <input id="userdetails-search-input" type="search" placeholder="Search by username or email" autocomplete="off">
+              <p class="hint" id="userdetails-count" aria-live="polite"></p>
+            </div>
+
+            <div id="userdetails-empty" class="empty" hidden>
+              <p>No users match your search.</p>
+              <button class="btn btn-ghost btn-sm" type="button" id="userdetails-clear-search">Clear search</button>
+            </div>
+
+            <div class="user-cards" id="userdetails-cards"></div>
+          </div>
+
+          <!-- One user's detail -->
+          <div id="userdetails-detail" hidden>
+            <p class="back-link"><a href="#/app/user-details">&larr; All users</a></p>
+            <div id="userdetail-body"></div>
           </div>
         </section>
       </main>
@@ -420,3 +645,7 @@
   <script src="/js/main.js"></script>
 </body>
 </html>
+
+
+
+

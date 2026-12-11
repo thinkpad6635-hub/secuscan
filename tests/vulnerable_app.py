@@ -124,6 +124,7 @@ def create_app(vulnerable: bool = True) -> Flask:
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
             response.headers["Server"] = "SecuScan"
         return response
 

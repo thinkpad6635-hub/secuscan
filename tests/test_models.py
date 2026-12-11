@@ -54,9 +54,11 @@ def test_deleting_scan_cascades_to_findings(app):
 
 
 def test_seeding_twice_is_idempotent(app):
-    assert seed_remediations() == 10
-    assert seed_remediations() == 10
-    assert Remediation.query.count() == 10
+    from backend.app.remediation.seed_data import REMEDIATIONS
+
+    assert seed_remediations() == len(REMEDIATIONS)
+    assert seed_remediations() == len(REMEDIATIONS)
+    assert Remediation.query.count() == len(REMEDIATIONS)
 
 
 def test_get_remediation_returns_row(app):

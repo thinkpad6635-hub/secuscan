@@ -1,4 +1,4 @@
-/* scan.js - the "New scan" screen: submit a target, then poll live progress.
+﻿/* scan.js - the "New scan" screen: submit a target, then poll live progress.
  *
  * The backend runs scans in a background thread and exposes progress through
  * GET /api/scans/<id>. We poll once a second (no websockets) and stop as soon
@@ -242,6 +242,78 @@
     poll();
   }
 
+  function selectedScanType() {
+    var checked = ui.$('input[name="scan_type"]:checked');
+    return checked ? checked.value : "normal";
+  }
+
+  function renderSubscription(subscription) {
+    if (!subscription) return;
+    var quota = ui.$("#subscription-quota");
+    var tag = ui.$("#heavy-quota-tag");
+    var banner = ui.$("#upgrade-banner");
+    var crawlNote = ui.$("#scan-limits-crawl");
+    var unlimited = subscription.unlimited_heavy;
+    var remaining = subscription.heavy_scans_remaining;
+    if (tag) {
+      if (unlimited) {
+        tag.textContent = subscription.is_pro ? "Unlimited on Pro" : "Unlimited for admins";
+        tag.classList.remove("is-exhausted");
+      } else if (remaining > 0) {
+        tag.textContent = remaining + " of " + subscription.heavy_free_limit + " free heavy scans left";
+        tag.classList.remove("is-exhausted");
+      } else {
+        tag.textContent = "Free heavy scans used up";
+        tag.classList.add("is-exhausted");
+      }
+    }
+    if (quota) {
+      quota.textContent = unlimited
+        ? "Pro plan: heavy scans are unlimited."
+        : remaining > 0
+          ? "Free plan: " + remaining + " heavy scan(s) left. Normal scans stay unlimited."
+          : "Free plan: heavy quota used up. Normal scans stay unlimited â€” upgrade for more heavy scans.";
+    }
+    if (banner) {
+      banner.hidden = unlimited || remaining > 0;
+    }
+    if (crawlNote) {
+      crawlNote.textContent = selectedScanType() === "heavy"
+        ? "Same-origin only, max 50 pages (heavy)"
+        : "Same-origin only, max 15 pages";
+    }
+  }
+
+  async function loadSubscription() {
+    try {
+      var data = await SecuScan.api.subscriptions.me();
+      renderSubscription(data.subscription);
+    } catch (err) {
+      /* Quota line is helpful, not critical: the server still enforces it. */
+    }
+  }
+
+  async function upgradeToPro(button) {
+    ui.setBusy(button, true, "Upgrading\u2026");
+    try {
+      var data = await SecuScan.api.subscriptions.checkout();
+      renderSubscription(data.subscription);
+      if (SecuScan.session) {
+        try {
+          var me = await SecuScan.api.auth.me();
+          SecuScan.session.setUser(me.user);
+        } catch (err) { /* plan already applied server-side */ }
+      }
+      ui.toast("You are on Pro now. Heavy scans are unlimited.");
+      var banner = ui.$("#upgrade-banner");
+      if (banner) banner.hidden = true;
+    } catch (err) {
+      ui.toast(err.message, "error");
+    } finally {
+      ui.setBusy(button, false);
+    }
+  }
+
   async function startScan(targetUrl) {
     var c = cache();
     hideError();
@@ -253,13 +325,22 @@
     ui.setBusy(c.submit, true, "Starting\u2026");
 
     try {
-      var result = await SecuScan.api.scans.create(targetUrl);
+      var result = await SecuScan.api.scans.create(targetUrl, selectedScanType());
+      if (result.subscription) renderSubscription(result.subscription);
       ui.setBusy(c.submit, true, "Scanning\u2026");
       beginLive(result.scan_id, targetUrl);
     } catch (err) {
       ui.setBusy(c.submit, false);
-      showError(err.message);
-      ui.toast(err.message, "error");
+      if (err.status === 402) {
+        showError(err.message);
+        var banner = ui.$("#upgrade-banner");
+        if (banner) banner.hidden = false;
+        if (banner) banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        loadSubscription();
+      } else {
+        showError(err.message);
+        ui.toast(err.message, "error");
+      }
     }
   }
 
@@ -285,20 +366,85 @@
     startScan(raw);
   }
 
+  function updateUrlState(raw) {
+    var state = ui.$("#scan-url-state");
+    var input = ui.$("#scan-url");
+    if (!state || !input) return;
+    var value = (raw || "").trim();
+    if (!value) {
+      state.textContent = "";
+      state.classList.remove("is-valid");
+      input.removeAttribute("aria-invalid");
+      return;
+    }
+    if (/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(value) || /^https?:\/\/localhost[:/]/i.test(value) || /^https?:\/\/127\.0\.0\.1[:/]/i.test(value)) {
+      state.textContent = "Looks like a valid URL. Confirm authorization below to start.";
+      state.classList.add("is-valid");
+      input.removeAttribute("aria-invalid");
+    } else {
+      state.textContent = "Enter a full URL starting with http:// or https://";
+      state.classList.remove("is-valid");
+      input.setAttribute("aria-invalid", "true");
+    }
+  }
+
+  function markActiveChip(value) {
+    ui.$$("[data-fill]").forEach(function (chip) {
+      chip.classList.toggle("is-active", chip.getAttribute("data-fill") === value);
+    });
+  }
+
+  function syncScanTypeCards() {
+    var type = selectedScanType();
+    var normal = ui.$("#card-normal");
+    var heavy = ui.$("#card-heavy");
+    if (normal) normal.classList.toggle("is-selected", type === "normal");
+    if (heavy) heavy.classList.toggle("is-selected", type === "heavy");
+    var crawlNote = ui.$("#scan-limits-crawl");
+    if (crawlNote) {
+      crawlNote.textContent = type === "heavy"
+        ? "Same-origin only, max 50 pages (heavy)"
+        : "Same-origin only, max 15 pages";
+    }
+    var submit = ui.$("#scan-submit");
+    if (submit && !submit.classList.contains("is-busy")) {
+      submit.textContent = type === "heavy" ? "Start heavy scan" : "Start scan";
+    }
+  }
+
   function init() {
     var c = cache();
     c.form.addEventListener("submit", onSubmit);
+
+    ui.$$('input[name="scan_type"]').forEach(function (radio) {
+      radio.addEventListener("change", syncScanTypeCards);
+    });
+    syncScanTypeCards();
+
+    var upgradeButton = ui.$("#upgrade-button");
+    if (upgradeButton) {
+      upgradeButton.addEventListener("click", function () {
+        upgradeToPro(upgradeButton);
+      });
+    }
+    loadSubscription();
 
     c.authorized.addEventListener("change", function () {
       c.submit.disabled = !c.authorized.checked;
     });
 
-    c.input.addEventListener("input", hideError);
+    c.input.addEventListener("input", function () {
+      hideError();
+      updateUrlState(c.input.value);
+      markActiveChip(c.input.value.trim());
+    });
 
     ui.$$("[data-fill]").forEach(function (chip) {
       chip.addEventListener("click", function () {
         c.input.value = chip.getAttribute("data-fill");
         hideError();
+        updateUrlState(c.input.value);
+        markActiveChip(c.input.value.trim());
         c.input.focus();
       });
     });
@@ -318,9 +464,19 @@
     activeScanId = null;
     lastLogLength = 0;
     hideError();
+    var prefill = '';
+    try { prefill = sessionStorage.getItem('secuscan_prefill_url') || ''; } catch (e) { prefill = ''; }
+    if (prefill && !ui.$('#scan-url').value.trim()) {
+      ui.$('#scan-url').value = prefill;
+      try { sessionStorage.removeItem('secuscan_prefill_url'); } catch (e) {}
+    }
+    syncScanTypeCards();
+    loadSubscription();
     resetLive();
-    ui.setBusy(ui.$("#scan-submit"), false);
-    ui.$("#scan-submit").disabled = !ui.$("#scan-authorized").checked;
+    ui.setBusy(ui.$('#scan-submit'), false);
+    ui.$('#scan-submit').disabled = !ui.$('#scan-authorized').checked;
+    updateUrlState(ui.$('#scan-url').value);
+    markActiveChip(ui.$('#scan-url').value.trim());
   }
 
   function leave() {
@@ -335,3 +491,4 @@
     leave: leave
   };
 })();
+

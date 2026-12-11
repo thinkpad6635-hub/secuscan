@@ -30,6 +30,7 @@ vulnerable and must stay on localhost.
 - Plain-language remediation for every finding.
 - PDF report with escaped content.
 - Admin statistics and user/scan management.
+- Admin PDF report with one user's account details, every stored scan, finding and fix.
 - Responsive plain HTML/CSS/JavaScript frontend with CSP and no build step.
 
 ## Requirements
@@ -129,8 +130,10 @@ run `python scripts/create_admin.py`.
 python run.py
 ```
 
-Open <http://127.0.0.1:5000>. The development entry point uses a request handler
-that sends `Server: SecuScan` instead of advertising Werkzeug's version.
+Open <http://127.0.0.1:5000>. To use a different address or port, set `HOST` and
+`PORT` in `.env` (for example `PORT=8080`) and restart. The development entry
+point uses a request handler that sends `Server: SecuScan` instead of
+advertising Werkzeug's version.
 
 On Linux, use the same command with the activated virtual environment. For a
 production-style deployment, run the Flask app behind a real WSGI server and a

@@ -1,4 +1,4 @@
-/* api.js - every call to the SecuScan backend goes through here.
+﻿/* api.js - every call to the SecuScan backend goes through here.
  *
  * The server requires the X-Requested-With header on state-changing requests as
  * a simple CSRF guard, so we add it to every request. Errors always arrive as
@@ -113,16 +113,22 @@
     },
 
     scans: {
-      create: function (targetUrl) {
+      create: function (targetUrl, scanType) {
         return request("/scans", {
           method: "POST",
-          body: { target_url: targetUrl, authorized: true }
+          body: { target_url: targetUrl, authorized: true, scan_type: scanType || "normal" }
         });
       },
-      list: function (page, perPage) {
+      list: function (page, perPage, query, status) {
         page = page || 1;
         perPage = perPage || 10;
-        return request("/scans?page=" + page + "&per_page=" + perPage);
+        var path = "/scans?page=" + page + "&per_page=" + perPage;
+        if (status) path += "&status=" + encodeURIComponent(status);
+        if (query) path += "&q=" + encodeURIComponent(query);
+        return request(path);
+      },
+      dashboard: function () {
+        return request("/scans/dashboard");
       },
       get: function (scanId) {
         return request("/scans/" + encodeURIComponent(scanId));
@@ -138,26 +144,61 @@
       }
     },
 
+    subscriptions: {
+      me: function () {
+        return request("/subscriptions/me");
+      },
+      checkout: function () {
+        return request("/subscriptions/checkout", {
+          method: "POST",
+          body: { plan: "pro" }
+        });
+      },
+      cancel: function () {
+        return request("/subscriptions/cancel", { method: "POST", body: {} });
+      }
+    },
+
     admin: {
       stats: function () {
         return request("/admin/stats");
       },
-      users: function (page, perPage) {
+      users: function (page, perPage, query) {
         page = page || 1;
         perPage = perPage || 20;
-        return request("/admin/users?page=" + page + "&per_page=" + perPage);
+        var path = "/admin/users?page=" + page + "&per_page=" + perPage;
+        if (query) path += "&q=" + encodeURIComponent(query);
+        return request(path);
       },
-      scans: function (page, perPage) {
+      scans: function (page, perPage, query, status) {
         page = page || 1;
         perPage = perPage || 20;
-        return request("/admin/scans?page=" + page + "&per_page=" + perPage);
+        var path = "/admin/scans?page=" + page + "&per_page=" + perPage;
+        if (status) path += "&status=" + encodeURIComponent(status);
+        if (query) path += "&q=" + encodeURIComponent(query);
+        return request(path);
+      },
+      auditLogs: function (page, perPage) {
+        page = page || 1;
+        perPage = perPage || 20;
+        return request("/admin/audit-logs?page=" + page + "&per_page=" + perPage);
+      },
+      bulkUsers: function (userIds, action) {
+        return request("/admin/users/bulk", { method: "POST", body: { user_ids: userIds, action: action } });
+      },
+      userDetail: function (userId) {
+        return request("/admin/users/" + encodeURIComponent(userId));
       },
       updateUser: function (userId, payload) {
         return request("/admin/users/" + encodeURIComponent(userId), {
           method: "PATCH",
           body: payload
         });
+      },
+      reportUrl: function (userId) {
+        return API_BASE + "/admin/users/" + encodeURIComponent(userId) + "/report.pdf";
       }
     }
   };
 })();
+

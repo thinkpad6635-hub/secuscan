@@ -13,6 +13,36 @@
   var pollTimer = null;
   var currentId = null;
   var currentScan = null;
+  var currentFindings = [];
+  var activeFilter = "all";
+
+  var VERDICTS = {
+    critical: {
+      cls: "is-critical",
+      title: "Critical issues need attention first",
+      text: "Fix the critical findings below before this target goes any further. Download the PDF report to share them with your team."
+    },
+    high: {
+      cls: "is-high",
+      title: "High-risk issues found",
+      text: "No critical issues, but high-severity findings should be fixed soon. Each finding below includes a plain-English fix."
+    },
+    medium: {
+      cls: "is-medium",
+      title: "Mostly medium and low issues",
+      text: "Nothing critical or high was found. Work through the medium findings first, then the low ones."
+    },
+    low: {
+      cls: "is-low",
+      title: "Only low-severity issues found",
+      text: "These are worth tidying up, but they are not urgent. Review each fix example below."
+    },
+    clean: {
+      cls: "is-clean",
+      title: "No issues found by these checks",
+      text: "That is good news, but it is not a guarantee of security. SecuScan only runs four non-destructive checks."
+    }
+  };
 
   function stopPolling() {
     if (pollTimer) {
@@ -56,8 +86,97 @@
     return svg;
   }
 
+  function renderVerdictAndDistribution(findings) {
+    var verdict = ui.$("#results-verdict");
+    var distribution = ui.$("#results-distribution");
+    var counts = countsFrom(findings);
+    var total = findings.length;
+
+    if (verdict) {
+      ui.clearChildren(verdict);
+      if (!total) {
+        verdict.className = "verdict " + VERDICTS.clean.cls;
+        verdict.appendChild(ui.element("h3", null, VERDICTS.clean.title));
+        verdict.appendChild(ui.element("p", null, VERDICTS.clean.text));
+      } else {
+        var top = SEVERITIES.filter(function (s) { return counts[s] > 0; })[0];
+        var v = VERDICTS[top];
+        verdict.className = "verdict " + v.cls;
+        verdict.appendChild(ui.element("h3", null, v.title));
+        verdict.appendChild(ui.element("p", null, v.text));
+      }
+      verdict.hidden = false;
+    }
+
+    if (distribution) {
+      ui.clearChildren(distribution);
+      if (total) {
+        SEVERITIES.forEach(function (severity) {
+          if (!counts[severity]) return;
+          var segment = ui.element("span", "d-" + severity);
+          segment.style.width = (counts[severity] / total) * 100 + "%";
+          segment.title = ui.severityLabel(severity) + ": " + counts[severity];
+          distribution.appendChild(segment);
+        });
+        distribution.hidden = false;
+      } else {
+        distribution.hidden = true;
+      }
+    }
+  }
+
+  function renderFilters(findings) {
+    var toolbar = ui.$("#results-toolbar");
+    var wrap = ui.$("#results-filters");
+    if (!toolbar || !wrap) return;
+    ui.clearChildren(wrap);
+    if (!findings.length) {
+      toolbar.hidden = true;
+      return;
+    }
+    toolbar.hidden = false;
+    var counts = countsFrom(findings);
+    var options = [{ key: "all", label: "All", count: findings.length }].concat(
+      SEVERITIES.filter(function (s) { return counts[s] > 0; }).map(function (s) {
+        return { key: s, label: ui.severityLabel(s), count: counts[s] };
+      })
+    );
+    options.forEach(function (option) {
+      var chip = ui.element("button", "filter-chip" + (activeFilter === option.key ? " is-active" : ""));
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", activeFilter === option.key ? "true" : "false");
+      chip.appendChild(document.createTextNode(option.label + " "));
+      chip.appendChild(ui.element("span", "count", String(option.count)));
+      chip.addEventListener("click", function () {
+        activeFilter = option.key;
+        renderFindings(currentFindings);
+      });
+      wrap.appendChild(chip);
+    });
+    var expand = ui.$("#results-expand-all");
+    if (expand) {
+      expand.textContent = "Expand all";
+      expand.onclick = function () { setAllExpanded(true); };
+    }
+  }
+
+  function setAllExpanded(expanded) {
+    ui.$$("#results-findings .finding").forEach(function (article) {
+      var header = article.querySelector(".finding-header");
+      var body = article.querySelector(".finding-body");
+      if (!header || !body || body.hidden === !expanded) return;
+      header.setAttribute("aria-expanded", expanded ? "true" : "false");
+      body.hidden = !expanded;
+    });
+    var expand = ui.$("#results-expand-all");
+    if (expand) expand.textContent = expanded ? "Collapse all" : "Expand all";
+    if (expand) {
+      expand.onclick = function () { setAllExpanded(!expanded); };
+    }
+  }
+
   function buildFinding(finding) {
-    var article = ui.element("article", "finding");
+    var article = ui.element("article", "finding sev-" + finding.severity);
     var bodyId = "finding-body-" + finding.finding_id;
 
     var header = ui.element("button", "finding-header");
@@ -138,6 +257,7 @@
   }
 
   function renderFindings(findings) {
+    currentFindings = findings;
     var container = ui.$("#results-findings");
     var empty = ui.$("#results-empty");
     ui.clearChildren(container);
@@ -147,10 +267,27 @@
       return;
     }
 
-    empty.hidden = true;
-    findings.forEach(function (finding) {
+    var visible = activeFilter === "all"
+      ? findings
+      : findings.filter(function (f) { return f.severity === activeFilter; });
+
+    empty.hidden = visible.length > 0;
+    if (!visible.length) {
+      empty.textContent = "";
+      empty.appendChild(ui.element("p", null, "No " + ui.severityLabel(activeFilter).toLowerCase() + " findings in this scan."));
+      var reset = ui.element("button", "btn btn-ghost btn-sm", "Show all findings");
+      reset.type = "button";
+      reset.addEventListener("click", function () {
+        activeFilter = "all";
+        renderFindings(currentFindings);
+      });
+      empty.appendChild(reset);
+      return;
+    }
+    visible.forEach(function (finding) {
       container.appendChild(buildFinding(finding));
     });
+    renderFilters(findings);
   }
 
   function renderScan(data) {
@@ -162,12 +299,16 @@
     ui.$("#results-target").title = scan.target_url;
 
     var when = scan.completed_at || scan.started_at;
-    var meta = "Scan #" + scan.scan_id + " \u00b7 " + ui.statusLabel(scan.status);
+    var meta =
+      "Scan #" + scan.scan_id + " \u00b7 " +
+      (scan.scan_type === "heavy" ? "Heavy scan" : "Normal scan") +
+      " \u00b7 " + ui.statusLabel(scan.status);
     if (when) meta += " \u00b7 " + ui.formatDate(when);
     meta += " \u00b7 " + findings.length + (findings.length === 1 ? " finding" : " findings");
     ui.$("#results-meta").textContent = meta;
 
     renderSummary(findings);
+    renderVerdictAndDistribution(findings);
     renderFindings(findings);
 
     var download = ui.$("#download-pdf");
@@ -188,6 +329,12 @@
       " \u00b7 " + (Number(data.progress) || 0) + "% complete";
     ui.clearChildren(ui.$("#results-summary"));
     ui.clearChildren(ui.$("#results-findings"));
+    var verdict = ui.$("#results-verdict");
+    if (verdict) verdict.hidden = true;
+    var distribution = ui.$("#results-distribution");
+    if (distribution) distribution.hidden = true;
+    var toolbar = ui.$("#results-toolbar");
+    if (toolbar) toolbar.hidden = true;
     ui.$("#results-empty").hidden = true;
     ui.$("#download-pdf").disabled = true;
   }
@@ -196,6 +343,12 @@
     ui.$("#results-meta").textContent = "This scan failed before it produced any findings.";
     ui.clearChildren(ui.$("#results-summary"));
     ui.clearChildren(ui.$("#results-findings"));
+    var verdict = ui.$("#results-verdict");
+    if (verdict) verdict.hidden = true;
+    var distribution = ui.$("#results-distribution");
+    if (distribution) distribution.hidden = true;
+    var toolbar = ui.$("#results-toolbar");
+    if (toolbar) toolbar.hidden = true;
     ui.$("#results-empty").hidden = true;
     ui.$("#download-pdf").disabled = true;
   }
@@ -242,10 +395,18 @@
     }
     currentId = id;
     currentScan = null;
+    currentFindings = [];
+    activeFilter = "all";
     ui.$("#results-target").textContent = "Loading\u2026";
     ui.$("#results-meta").textContent = "";
     ui.clearChildren(ui.$("#results-summary"));
     ui.clearChildren(ui.$("#results-findings"));
+    var verdict = ui.$("#results-verdict");
+    if (verdict) verdict.hidden = true;
+    var distribution = ui.$("#results-distribution");
+    if (distribution) distribution.hidden = true;
+    var toolbar = ui.$("#results-toolbar");
+    if (toolbar) toolbar.hidden = true;
     ui.$("#results-empty").hidden = true;
     ui.$("#download-pdf").disabled = true;
     load(id);

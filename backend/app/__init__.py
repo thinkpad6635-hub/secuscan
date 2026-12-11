@@ -60,6 +60,7 @@ def create_app(config_name: str | None = None) -> Flask:
         from . import models  # noqa: F401
 
         db.create_all()
+        _add_missing_columns()
         if app.config.get("ENV") == "development":
             from .remediation.service import seed_remediations
 
@@ -67,6 +68,37 @@ def create_app(config_name: str | None = None) -> Flask:
         _fail_stale_scans()
 
     return app
+
+
+# Columns added after the first release. `create_all` never alters existing
+# tables, so a deployed database needs these small additive migrations.
+_ADDED_COLUMNS = {
+    "users": {
+        "plan": "VARCHAR(20) DEFAULT 'free'",
+        "heavy_scans_used": "INTEGER DEFAULT 0",
+        "subscription_started_at": "TIMESTAMP",
+    },
+    "scans": {
+        "scan_type": "VARCHAR(20) DEFAULT 'normal'",
+    },
+}
+
+
+def _add_missing_columns() -> None:
+    """Add any newer columns that an existing database is missing (idempotent)."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    for table, columns in _ADDED_COLUMNS.items():
+        if not inspector.has_table(table):
+            continue
+        existing = {column["name"] for column in inspector.get_columns(table)}
+        for name, definition in columns.items():
+            if name not in existing:
+                db.session.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                )
+    db.session.commit()
 
 
 def _register_login_loader() -> None:
@@ -88,10 +120,12 @@ def _register_blueprints(app: Flask) -> None:
     from .admin.routes import bp as admin_bp
     from .auth.routes import bp as auth_bp
     from .scans.routes import bp as scans_bp
+    from .subscriptions.routes import bp as subscriptions_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(scans_bp, url_prefix="/api/scans")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(subscriptions_bp, url_prefix="/api/subscriptions")
 
 
 def _register_frontend(app: Flask) -> None:
@@ -132,6 +166,9 @@ def _register_security_headers(app: Flask) -> None:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"
+        )
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; "

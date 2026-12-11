@@ -13,7 +13,16 @@ from flask import current_app
 
 from . import headers, libraries, sqli, xss
 from .base import RawFinding, severity_rank
-from .crawler import BudgetExceeded, RequestBudget, ScanFailed, crawl
+from .crawler import (
+    HEAVY_MAX_PAGES,
+    HEAVY_MAX_REQUESTS,
+    MAX_PAGES,
+    MAX_REQUESTS,
+    BudgetExceeded,
+    RequestBudget,
+    ScanFailed,
+    crawl,
+)
 from .targets import TargetNotAllowed
 
 ProgressCallback = Callable[[str, int, str], None]
@@ -30,22 +39,39 @@ def _noop(module: str, percent: int, message: str) -> None:
     return None
 
 
-def run_scan(target_url: str, on_progress: ProgressCallback | None = None) -> list[RawFinding]:
-    """Scan one URL and return de-duplicated findings sorted by severity."""
+def run_scan(
+    target_url: str,
+    on_progress: ProgressCallback | None = None,
+    scan_type: str = "normal",
+) -> list[RawFinding]:
+    """Scan one URL and return de-duplicated findings sorted by severity.
+
+    `scan_type="heavy"` crawls more pages with a larger request budget and
+    lets each module run its extra probes. The hard caps still apply.
+    """
     progress = on_progress or _noop
     try:
         allow_local = bool(current_app.config.get("ALLOW_LOCAL_TARGETS", True))
     except RuntimeError:
         allow_local = True
 
-    progress("crawl", 0, f"Starting scan of {target_url}")
-    budget = RequestBudget()
+    heavy = scan_type == "heavy"
+    progress(
+        "crawl",
+        0,
+        f"Starting {'heavy ' if heavy else ''}scan of {target_url}",
+    )
+    budget = RequestBudget(
+        max_requests=HEAVY_MAX_REQUESTS if heavy else MAX_REQUESTS
+    )
     try:
         ctx = crawl(
             target_url,
             allow_local=allow_local,
             budget=budget,
             on_progress=progress,
+            deep=heavy,
+            max_pages=HEAVY_MAX_PAGES if heavy else MAX_PAGES,
         )
     except TargetNotAllowed as exc:
         raise ScanFailed(str(exc)) from exc
